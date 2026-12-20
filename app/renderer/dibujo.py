@@ -84,7 +84,7 @@ class Lienzo:
 
     def bg_color(self, s):
         cs = self.st.colores_escena
-        return cs[s["idx"] % len(cs)] if s["kind"] == "word" else self.st.fondo
+        return cs[s["idx"] % len(cs)] if s["kind"] in ("word", "word_l") else self.st.fondo
 
     def draw_bg(self, d, s, t):
         """Fondo intenso por escena con círculos en movimiento."""
@@ -106,10 +106,19 @@ class Lienzo:
             d.rounded_rectangle((x0, y0, x0 + w, y0 + 14), radius=7, fill=self.st.amarillo)
 
     def draw_wipe(self, d, s, t):
+        """Transición de entrada. Formato largo: s["wipe"] rota 0 cortina, 1 lateral, 2 círculo (nunca igual dos veces seguidas)."""
         if s is self.scenes[0] or t >= 0.22:
             return
         e = ease_out(prog(t, 0, 0.22))
-        d.rectangle((0, int(H * e), W, H), fill=self.st.blanco)
+        tipo = s.get("wipe", 0)
+        if tipo == 1:
+            d.rectangle((0, 0, int(W * (1 - e)), H), fill=self.st.acento)
+        elif tipo == 2:
+            r = (1 - e) * 1250
+            if r > 1:   # anillo blanco que se cierra hacia el centro
+                d.ellipse((W / 2 - r, H / 2 - r, W / 2 + r, H / 2 + r), outline=self.st.blanco, width=int(r))
+        else:
+            d.rectangle((0, int(H * e), W, H), fill=self.st.blanco)
 
     def emoji(self, d, ch, cy, size, t):
         """Emoji grande a color; "late" cada 1,2 s para que siempre haya movimiento."""
@@ -401,13 +410,120 @@ class Lienzo:
         self.cajas.append((tx, y + 24, tx + tw, y + 24 + f.size, txt))
         return True
 
+    # ------------------------------------------------------------------ formato largo
+    def draw_promesa(self, d, s, t):
+        st, fb, ep = self.st, self.fb, self.ep
+        self.header(d)
+        titulo = ep.get("promise_title") or f"{len(self.words)} palabras"
+        f_big = self.fit_word(d, titulo, 170)
+        f_pop = font(fb, int(f_big.size * pop(t)))
+        self.block(d, [titulo], f_pop, 560 + (f_big.size - f_pop.size) / 2, st.amarillo, maxw=HEAD_W)
+        sub = self.wrapped(d, [ep.get("promise_sub") or "y un reto al final"], font(fb, 60), BODY_W)
+        h = 44 + 70 * len(sub)
+        dy = slide(t, 0.25, 70)
+        self.card(d, 140, 800 + dy, 940, 800 + h + dy)
+        self.block(d, sub, font(fb, 60), 824 + dy, st.texto, gap=1.17)
+
+    def _cuenta(self, d, s, t, idx):
+        """Círculo con cuenta regresiva durante la pieza de pausa `idx`."""
+        ps = s["piece_starts"]
+        pausa = float(s["pieces"][idx][1])
+        if 0 < ps[idx] <= t < ps[idx] + pausa:
+            n = 3 - int((t - ps[idx]) / (pausa / 3))
+            d.ellipse((790, 420, 930, 560), fill=self.st.amarillo)
+            d.text((860, 490), str(max(n, 1)), font=font(self.fb, 90), fill=self.st.texto, anchor="mm")
+            return True
+        return False
+
+    def draw_word_largo(self, d, s, t):
+        """Palabra sin traducción, «¿LA SABES?» con cuenta, y luego pronunciación, traducción y ejemplo."""
+        st, fb = self.st, self.fb
+        i = s["idx"]
+        w = self.words[i]
+        ps, du = s["piece_starts"], s["piece_durs"]
+        self.header(d)
+        self.block(d, [w["sit"]], font(fb, 56), 230 + slide(t, 0.0, -30), st.blanco)
+        self.emoji(d, w["emoji"], 465, 165, t)
+        f_big = self.fit_word(d, w["word"], 180)
+        f_word = font(fb, int(f_big.size * pop(t)))
+        side = 1 if i % 2 == 0 else -1
+        dx = side * 220 * (1 - ease_out(prog(t, 0, 0.3)))
+        self.block(d, [w["word"]], f_word, 565 + (f_big.size - f_word.size) / 2, st.amarillo, gap=1.0, maxw=HEAD_W, dx=dx)
+        t_rev = ps[s["reveal_idx"]]
+        if t < t_rev:
+            if ps[1] <= t:
+                self.block(d, ["¿LA SABES?"], font(fb, 72), 768 + slide(t, ps[1], 40), st.blanco)
+            self._cuenta(d, s, t, 1)
+            return
+        self.block(d, [w["pron"]], font(fb, 72), 768 + slide(t, t_rev, 40), st.blanco)
+        y = 870
+        f_m = font(fb, 56)
+        txt = w["trad"]
+        if i == 0:
+            txt = texto_revelacion(self.ep) + txt
+        ml = self.wrapped(d, [txt], f_m, 760)
+        m_h = 44 + 66 * len(ml)
+        dy = slide(t, t_rev + 0.3, 70)
+        self.check_box("tarjeta", 140, 940, y, y + m_h)
+        d.rounded_rectangle((140, y + dy, 940, y + m_h + dy), radius=36, fill=st.verde if i == 0 else st.tarjeta)
+        self.block(d, ml, f_m, y + 24 + dy, st.blanco if i == 0 else st.texto, gap=1.18)
+        y += m_h + 22
+        t_ex = ps[s["ex_idx"]]
+        if t >= t_ex:
+            dy = slide(t, t_ex, 70)
+            lines = self.wrapped(d, [w["ex"]], font(fb, 56), 720)
+            self.card(d, 140, y + dy, 940, y + 44 + 66 * len(lines) + dy)
+            frac = (t - t_ex) / max(du[s["ex_idx"]], 0.3)
+            self.karaoke(d, lines, font(fb, 56), y + 24 + dy, frac, gap=1.18)
+
+    def draw_reto(self, d, s, t):
+        """Mini-reto: oración con hueco, temporizador que se vacía y la respuesta al final."""
+        st, fb, r = self.st, self.fb, self.ep["reto"]
+        self.header(d)
+        ps = s["piece_starts"]
+        d0, d1 = slide(t, 0.0, 60), slide(t, 0.25, 80)
+        y = self.block(d, [r.get("title") or "Mini-reto"], font(fb, 84), 470 + d0, st.blanco) - d0
+        sent = self.wrapped(d, [r["sentence"]], font(fb, 60), BODY_W)
+        c0 = y + 40
+        c_h = 60 + self.block_height(sent, font(fb, 60)) + 110 + self.block_height(["x"], font(fb, 44)) + 40
+        self.card(d, 110, c0 + d1, 970, c0 + c_h + d1)
+        yy = self.block(d, sent, font(fb, 60), c0 + 60 + d1, st.texto) - d1
+        blank_y = yy + 40
+        wbar = 540
+        pi = next(i for i, (lg, _) in enumerate(s["pieces"]) if lg == "pause")
+        pdur = float(s["pieces"][pi][1])
+        if ps[pi] <= t < ps[pi] + pdur:
+            wbar = 540 * (1 - prog(t, ps[pi], pdur))
+        d.rectangle((270, blank_y + d1, 270 + max(wbar, 0), blank_y + 6 + d1), fill=st.acento)
+        if t >= ps[-1]:
+            self.block(d, [r["answer"]], font(fb, 64), blank_y + 28 + d1, st.verde, gap=1.0)
+        else:
+            self.block(d, [r.get("hint") or "tienes unos segundos"], font(fb, 44), blank_y + 60 + d1, st.gris)
+
+    def draw_resumen(self, d, s, t):
+        """Lista de las palabras de hoy; cada una entra cuando la voz la dice."""
+        st, fb = self.st, self.fb
+        self.header(d)
+        ps = s["piece_starts"]
+        self.block(d, ["Hoy aprendiste"], font(fb, 76), 290 + slide(t, 0.0, 60), st.blanco)
+        for k, w in enumerate(self.words):
+            if t < ps[1 + k]:
+                continue
+            y = 420 + k * 138 + slide(t, ps[1 + k], 60)
+            self.card(d, 140, y, 940, y + 118)
+            self.block(d, [w["word"]], font(fb, 50), y + 8, st.texto, gap=1.0, maxw=720)
+            if len(self.wrapped(d, [w["trad"]], font(fb, 36), 720)) > 1:
+                self.issues.append(f"[{self.label}] la traducción de '{w['word']}' no cabe en una línea del resumen")
+            self.block(d, [w["trad"]], font(fb, 36), y + 68, st.gris, gap=1.0, maxw=720)
+
     # ------------------------------------------------------------------ fotogramas
     def draw_scene(self, s, t) -> Image.Image:
         self.cajas.clear()
         img = Image.new("RGB", (W, H), self.bg_color(s))
         d = ImageDraw.Draw(img)
         self.draw_bg(d, s, t)
-        {"hook": self.draw_hook, "word": self.draw_word, "cta": self.draw_cta}[s["kind"]](d, s, t)
+        {"hook": self.draw_hook, "word": self.draw_word, "cta": self.draw_cta, "promesa": self.draw_promesa,
+         "word_l": self.draw_word_largo, "reto": self.draw_reto, "resumen": self.draw_resumen}[s["kind"]](d, s, t)
         self.draw_progress(d, s, t)
         self.draw_wipe(d, s, t)
         return img

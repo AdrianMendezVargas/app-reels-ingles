@@ -65,6 +65,23 @@ EJEMPLO_EMOJIS = {
     "cta_secondary": {"type": "save", "text": "Guárdalo y repásalo"},
 }
 
+def _palabras_largo():
+    datos = [("rent", "rent", "alquiler, renta", "The rent is due on the first of every month.", "Llega el día 1 del mes…", "🏠"),
+             ("landlord", "LAND-lord", "casero, dueño", "Our landlord fixed the sink yesterday.", "Algo se rompe. Llamas al…", "🔧"),
+             ("to move in", "tu MUV in", "mudarse a una casa", "We are going to move in next Saturday.", "Por fin, tu casa nueva:", "📦"),
+             ("lease", "lis", "contrato de alquiler", "I signed a one-year lease.", "Antes de la llave, firmas el…", "📝"),
+             ("deposit", "di-PA-sit", "depósito, fianza", "The deposit is one month's rent.", "Pagas esto al inicio:", "💵")]
+    return [dict(zip(("word", "pron", "trad", "ex", "sit", "emoji"), d)) for d in datos]
+
+
+EJEMPLO_LARGO = {
+    **EJEMPLO_QUIZ, "formato": "largo", "number": "20",
+    "promise_title": "5 palabras", "promise_sub": "para alquilar tu casa",
+    "words": _palabras_largo(),
+    "reto": {"sentence": "I signed the ___ before I got the keys.", "answer": "lease"},
+    "cta_footer": "rent · landlord · lease · deposit",
+}
+
 PLANTILLAS: dict[str, dict] = {
     "quiz": {
         "nombre": "Quiz",

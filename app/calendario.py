@@ -112,7 +112,7 @@ def episodios_pendientes(carpeta: str | None = None, estado_path: str | None = N
     from renderer.base import EPISODIOS_DIR
     hechos = {e["numero"] for e in (_estado.cargar(estado_path) if estado_path else _estado.cargar())["episodios"]}
     out = []
-    for p in sorted(glob.glob(os.path.join(carpeta or EPISODIOS_DIR, "ep*.json"))):
+    for p in sorted(glob.glob(os.path.join(carpeta or EPISODIOS_DIR, _estado.prefijo() + "ep*.json"))):
         try:
             with open(p, encoding="utf-8") as f:
                 ep = json.load(f)

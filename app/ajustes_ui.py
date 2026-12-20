@@ -69,10 +69,23 @@ def _formulario(cfg: dict) -> dict:
                                           help="Usa {numero} para el número del episodio.")
         tags = st.text_input("Hashtags (separados por espacios)", " ".join(s["hashtags"]), key="cf_tags")
         s["hashtags"] = [t if t.startswith("#") else "#" + t for t in tags.split()]
+        c = st.columns([2, 1])
+        cod = c[0].selectbox("Idioma que se enseña", list(C.IDIOMAS), key="cf_idioma",
+                             index=list(C.IDIOMAS).index(s["idioma_objetivo"]) if s["idioma_objetivo"] in C.IDIOMAS else 0,
+                             format_func=lambda k: C.IDIOMAS[k]["nombre"],
+                             help="Cambia la voz «en» (la del idioma que se enseña) y la materia. El público sigue siendo hispanohablante.")
+        if cod != s["idioma_objetivo"]:
+            n = C.aplicar_idioma(n, cod)
+            s = n["serie"]
+            st.info(f"Idioma: {C.IDIOMAS[cod]['nombre']}. Se cambió la voz; revisa el nombre de la serie, el encabezado y los hashtags, "
+                    "y usa un historial propio (abajo) para no mezclar sus palabras con las de inglés.")
+        s["estado"] = st.text_input(
+            "Historial de palabras de esta serie (vacío = _build/estado.json, el de inglés)", s["estado"], key="cf_estado",
+            help="Otra materia o idioma usa su propio archivo, p. ej. _build/estado_frances.json. Los episodios y el audio "
+                 "de esa serie llevan su prefijo, así no se mezclan.")
         c = st.columns(3)
-        s["materia"] = c[0].text_input("Materia", s["materia"], key="cf_materia")
-        s["idioma_objetivo"] = c[1].text_input("Idioma que se enseña (código)", s["idioma_objetivo"], key="cf_lo")
-        s["idioma_base"] = c[2].text_input("Idioma del público (código)", s["idioma_base"], key="cf_lb")
+        s["materia"] = c[0].text_input("Materia", s["materia"], key=f"cf_materia_{cod}")
+        s["idioma_base"] = c[1].text_input("Idioma del público (código)", s["idioma_base"], key="cf_lb")
 
     with st.expander("Calendario de publicación", expanded=True):
         cal = n["calendario"]
@@ -105,14 +118,15 @@ def _formulario(cfg: dict) -> dict:
         v["motor"] = st.radio("Motor", ["edge", "kokoro"], index=["edge", "kokoro"].index(v["motor"]), horizontal=True,
                               key="cf_motor", help="edge: servicio de Microsoft (internet). kokoro: servidor local.")
         c = st.columns(2)
-        for col, lang, nombre in ((c[0], "en", "inglés"), (c[1], "es", "español")):
-            v["voces"][lang] = col.text_input(f"Voz en {nombre}", v["voces"][lang], key=f"cf_voz_{lang}")
+        for col, lang, nombre in ((c[0], "en", C.IDIOMAS.get(n["serie"]["idioma_objetivo"], {}).get("nombre", "idioma que se enseña")), (c[1], "es", "español")):
+            v["voces"][lang] = col.text_input(f"Voz en {nombre}", v["voces"][lang], key=f"cf_voz_{lang}_{n['serie']['idioma_objetivo']}")
             v["velocidad"][lang] = col.text_input(f"Velocidad en {nombre}", v["velocidad"][lang], key=f"cf_vel_{lang}",
                                                   help="Por ejemplo +0% o +10%")
         if v["motor"] == "kokoro":
             k = v["kokoro"]
             c = st.columns(3)
-            k["voces"]["en"] = c[0].text_input("Kokoro: voz en inglés", k["voces"]["en"], key="cf_k_en")
+            k["voces"]["en"] = c[0].text_input("Kokoro: voz del idioma que se enseña", k["voces"]["en"],
+                                               key=f"cf_k_en_{n['serie']['idioma_objetivo']}")
             k["voces"]["es"] = c[1].text_input("Kokoro: voz en español", k["voces"]["es"], key="cf_k_es")
             k["velocidad"] = c[2].number_input("Kokoro: velocidad", 0.5, 1.5, float(k["velocidad"]), 0.05, key="cf_k_vel")
             k["url"] = st.text_input("Kokoro: dirección del servidor", k["url"], key="cf_k_url")

@@ -49,18 +49,29 @@ def _contexto_estado() -> str:
 
 
 def construir_prompt(tema: str, cfg: dict, *, plantilla: str = "quiz", n_palabras: int = 3, numero: str | None = None,
-                     gancho: str = "", cta: str = "", parcial: dict | None = None, error: str = "") -> str:
+                     gancho: str = "", cta: str = "", formato: str = "corto", parcial: dict | None = None, error: str = "") -> str:
+    estado.configurar(cfg)
     pl = PLANTILLAS[plantilla]
     serie = cfg["serie"]
+    largo = formato == "largo"
     partes = [
-        f"Eres guionista de reels de la serie «{serie['nombre']}» ({serie['materia']}).",
+        f"Eres guionista de reels de la serie «{serie['nombre']}» (materia: {serie['materia']}). "
+        f"En el JSON, los campos 'en' (palabra, pronunciación, ejemplo) están en el idioma que se enseña ({serie['materia']}) "
+        f"y las traducciones, situaciones e instrucciones en español.",
         f"Plantilla: {pl['nombre']}. {pl['descripcion']}",
-        REGLAS, _contexto_estado(),
+        (REGLAS.replace('3 o 4 palabras', '5 o 6 palabras').replace('No usar más de 4 palabras', 'No usar más de 6 palabras') if largo else REGLAS),
+        _contexto_estado(),
         "Formato de salida: un único objeto JSON, sin texto antes ni después y sin bloques de código, "
         "con exactamente estas claves (ejemplo de un episodio válido):\n" + json.dumps(pl["ejemplo"], ensure_ascii=False, indent=1),
         f"Número de episodio: {numero or estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS)}. "
-        f"Cantidad de palabras: {n_palabras}.",
+        f"Cantidad de palabras: {n_palabras}" + (" (formato largo)." if largo else "."),
     ]
+    if largo:
+        ejemplo_l = dict(pl["ejemplo"]); ejemplo_l.update({"formato": "largo", "promise_title": "5 palabras",
+                         "promise_sub": "para ...", "reto": {"sentence": "Oración con ___ en el idioma que se enseña", "answer": "palabra"}})
+        partes.append("FORMATO LARGO (65-90 s): usa 5 o 6 palabras, añade \"formato\": \"largo\", promise_title (corto, p. ej. «5 palabras»), "
+                      "promise_sub y reto {sentence con ___, answer: una de las palabras}. Ejemplo de las claves nuevas:\n"
+                      + json.dumps({k: ejemplo_l[k] for k in ("formato", "promise_title", "promise_sub", "reto")}, ensure_ascii=False))
     if parcial:
         partes.append("Completa este episodio incompleto SIN cambiar lo que ya tiene (palabras, textos, números):\n"
                       + json.dumps(parcial, ensure_ascii=False, indent=1))
@@ -163,7 +174,7 @@ def proponer(tema: str, cfg: dict, *, modelo: str | None = None, esfuerzo: str |
 
 def guardar_episodio(ep: dict) -> str:
     os.makedirs(EPISODIOS_DIR, exist_ok=True)
-    ruta = os.path.join(EPISODIOS_DIR, f"ep{str(ep['number']).zfill(2)}.json")
+    ruta = os.path.join(EPISODIOS_DIR, f"{estado.prefijo()}ep{str(ep['number']).zfill(2)}.json")
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(ep, f, ensure_ascii=False, indent=2)
     return ruta

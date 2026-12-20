@@ -23,6 +23,32 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(APP_DIR)            # carpeta Videos: aquí van las carpetas por fecha
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
 
+# Idiomas que se pueden enseñar. En el renderizador la voz "en" es SIEMPRE el idioma que se enseña
+# y "es" el idioma del público (el rótulo «en» es solo un nombre interno).
+IDIOMAS: dict = {
+    "en": {"nombre": "inglés", "edge": "en-US-ChristopherNeural", "kokoro": "am_fenrir"},
+    "fr": {"nombre": "francés", "edge": "fr-FR-HenriNeural", "kokoro": "ff_siwis"},
+    "pt": {"nombre": "portugués", "edge": "pt-BR-AntonioNeural", "kokoro": "pm_alex"},
+    "it": {"nombre": "italiano", "edge": "it-IT-DiegoNeural", "kokoro": "im_nicola"},
+    "de": {"nombre": "alemán", "edge": "de-DE-ConradNeural", "kokoro": "am_fenrir"},
+    "ja": {"nombre": "japonés", "edge": "ja-JP-KeitaNeural", "kokoro": "jm_kumo"},
+    "es": {"nombre": "español (para otras materias)", "edge": "es-MX-JorgeNeural", "kokoro": "em_alex"},
+}
+
+
+def aplicar_idioma(cfg: dict, codigo: str, materia: str | None = None) -> dict:
+    """Copia de cfg preparada para enseñar `codigo`: voz, nombre de materia y encabezado. No guarda nada."""
+    if codigo not in IDIOMAS:
+        raise ConfigError(f"idioma desconocido: {codigo}")
+    i = IDIOMAS[codigo]
+    n = copy.deepcopy(cfg)
+    n["serie"]["idioma_objetivo"] = codigo
+    n["serie"]["materia"] = materia or i["nombre"]
+    n["voz"]["voces"]["en"] = i["edge"]
+    n["voz"]["kokoro"]["voces"]["en"] = i["kokoro"]
+    return n
+
+
 DEFAULTS: dict = {
     "serie": {
         "nombre": "Inglés en 30 segundos",
@@ -31,6 +57,9 @@ DEFAULTS: dict = {
         "materia": "inglés",
         "idioma_objetivo": "en",
         "idioma_base": "es",
+        # Historial de palabras de esta serie. Vacío = _build\estado.json (la serie de inglés).
+        # Otra materia o idioma usa su propio archivo, p. ej. "_build/estado_frances.json".
+        "estado": "",
     },
     "calendario": {
         # Cuántos reels se programan por día de publicación.
@@ -84,6 +113,13 @@ DEFAULTS: dict = {
         "cola": 0.25,
         "pausa_cta": 2.5,
         "promesa": 2.0,
+        # Formato largo (65-90 s, ver Brief.md).
+        "promesa_larga": 4.0,
+        "palabra_larga": 8.0,
+        "pausa_adivinar": 3.0,
+        "pausa_reto": 4.0,
+        "reto": 6.0,
+        "resumen": 7.0,
         "total_objetivo": [27, 30],
         "largo_objetivo": [65, 90],
     },
@@ -167,7 +203,8 @@ def _validar_resto(cfg: dict) -> None:
         if not _RE_VELOCIDAD.match(str(v)):
             raise ConfigError(f"voz.velocidad.{lang} debe verse como '+10%' o '-5%' (vale {v!r})")
     d = cfg["duraciones"]
-    for k in ("gancho", "pausa_quiz", "palabra", "cta", "gap", "cola", "pausa_cta", "promesa"):
+    for k in ("gancho", "pausa_quiz", "palabra", "cta", "gap", "cola", "pausa_cta", "promesa", "promesa_larga",
+              "palabra_larga", "pausa_adivinar", "pausa_reto", "reto", "resumen"):
         if isinstance(d[k], bool) or not isinstance(d[k], (int, float)) or d[k] < 0:
             raise ConfigError(f"duraciones.{k} debe ser un número >= 0 (vale {d[k]!r})")
     if cfg["musica"]["bpm"] <= 0:

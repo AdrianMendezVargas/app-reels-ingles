@@ -1,4 +1,4 @@
-# App de reels (fases 1 a 4)
+# App de reels (fases 1 a 5)
 
 Formulario, vista previa y render del formato quiz aprobado (`_build\episodes\ep12_v2.json`,
 `_build\preview\reel_12_prueba_v4_musica.mp4`). Los scripts de `_build` no se tocan.
@@ -49,6 +49,23 @@ En «1. Formulario» y en «4. Proponer con IA» eliges la **plantilla** (campo 
 Todas conservan la cuenta regresiva, las palabras y el CTA. El lote (CSV: columnas `plantilla`, `error_mal`, `error_bien`,
 `vf_frase`, `vf_respuesta`, `emojis`, `pista`; o JSON) las acepta. Para agregar otra, se añade su entrada en `plantillas.py`
 y su cuerpo del gancho en `renderer\dibujo.py`.
+
+## Fase 5: otros idiomas, otras materias y formato largo
+- **Idioma que se enseña** (Configuración > Serie): inglés, francés, portugués, italiano, alemán, japonés o español
+  (para otras materias). Cambia la voz del idioma que se enseña; en el código esa voz sigue llamándose `en`, y el público
+  sigue siendo hispanohablante (traducciones e instrucciones en español). Ajusta tú el nombre de la serie, el encabezado y
+  los hashtags, y la IA recibe la materia en el prompt.
+- **Historial propio por serie** (`serie.estado`, p. ej. `_build/estado_frances.json`): así las palabras de otra materia
+  no chocan con las de inglés. Sus episodios (`app\episodios\frances_epNN.json`) y su audio llevan el prefijo de la serie.
+  Vacío = `_build\estado.json`, que no cambia.
+- **Formato largo (65-90 s)**: en «1. Formulario» elige *Largo* (o `"formato": "largo"` en el JSON; en el lote, columnas
+  `formato`, `reto_frase`, `reto_respuesta`). Estructura del Brief: gancho, promesa («5 palabras»), 5 o 6 bloques de
+  palabra (se dice sin traducción, 3 s para adivinar con cuenta regresiva, revelación y ejemplo), mini-reto con 4 s,
+  resumen y CTA. La transición (y su sonido) rota entre cortina, lateral y círculo, nunca igual dos veces seguidas.
+  Funciona con las 4 plantillas de gancho. El render avisa si el total sale de `duraciones.largo_objetivo` (65-90 s) y
+  `--check` avisa si las duraciones mínimas ya lo superan. Las duraciones nuevas (`palabra_larga`, `pausa_adivinar`,
+  `pausa_reto`, `reto`, `resumen`, `promesa_larga`) se editan en Configuración.
+- La IA acepta formato (corto/largo) y plantilla.
 
 ## Línea de comandos
 ```

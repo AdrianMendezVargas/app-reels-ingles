@@ -43,6 +43,13 @@ def normalizar(ep: dict) -> dict:
         if falta:
             raise EpisodioError(f"palabra {i}: faltan {', '.join(falta)}")
     _validar_plantilla(ep, plantilla)
+    formato = ep.setdefault("formato", "corto")
+    if formato not in ("corto", "largo"):
+        raise EpisodioError(f"formato desconocido: {formato} (corto o largo)")
+    if formato == "largo":
+        r = ep.get("reto") or {}
+        if "___" not in str(r.get("sentence", "")) or not str(r.get("answer", "")).strip():
+            raise EpisodioError("el formato largo necesita reto.sentence (con ___) y reto.answer")
     mode = ep.setdefault("cta_mode", "fill")
     if mode not in CTA_MODES:
         raise EpisodioError(f"cta_mode desconocido: {mode}")
@@ -112,9 +119,33 @@ def construir(ep: dict, cfg: dict) -> list[dict]:
     d = cfg["duraciones"]
     scenes = [dict(kind="hook", min=d["gancho"],
                    pieces=list(ep["hook_pieces"]) + [("pause", str(d["pausa_quiz"]))])]
+    largo = ep.get("formato") == "largo"
+    if largo:
+        n = len(ep["words"])
+        scenes.append(dict(kind="promesa", min=d["promesa_larga"],
+                           pieces=[("es", ep.get("promise_voice") or f"{n} palabras. Y al final, un reto.")]))
     for i, w in enumerate(ep["words"]):
-        scenes.append(dict(kind="word", idx=i, min=d["palabra"],
-                           pieces=[("en", w["word"]), ("es", f"Significa {w['trad']}."), ("en", w["ex"])]))
+        if largo:
+            # palabra sin traducción, pausa para adivinar, revelación, ejemplo
+            scenes.append(dict(kind="word_l", idx=i, min=d["palabra_larga"], reveal_idx=2, ex_idx=3,
+                               pieces=[("en", w["word"]), ("pause", str(d["pausa_adivinar"])),
+                                       ("es", f"Significa {w['trad']}."), ("en", w["ex"])]))
+        else:
+            scenes.append(dict(kind="word", idx=i, min=d["palabra"], reveal_idx=1, ex_idx=2,
+                               pieces=[("en", w["word"]), ("es", f"Significa {w['trad']}."), ("en", w["ex"])]))
+    if largo:
+        r = ep["reto"]
+        pre, _, post = r["sentence"].partition("___")
+        voz = [("es", r.get("instruction_es") or "Reto rápido. Completa la frase:")]
+        if pre.strip():
+            voz.append(("en", pre.strip()))
+        voz.append(("pause", str(d["pausa_reto"])))
+        if post.strip():
+            voz.append(("en", post.strip()))
+        voz.append(("en", r["answer"].strip()))
+        scenes.append(dict(kind="reto", min=d["reto"], pieces=voz))
+        scenes.append(dict(kind="resumen", min=d["resumen"],
+                           pieces=[("es", "Resumen. Hoy aprendiste:")] + [("en", w["word"]) for w in ep["words"]]))
     mode = ep["cta_mode"]
     pausa = str(d["pausa_cta"])
     voz = [("es", ep["cta_instruction_es"])]
@@ -135,8 +166,15 @@ def construir(ep: dict, cfg: dict) -> list[dict]:
         voz.append(("es", sec["voice"]))
         sec_idx = len(voz) - 1
     scenes.append(dict(kind="cta", min=d["cta"], pieces=voz, sec_idx=sec_idx))
+    if largo:   # una transición distinta a la anterior: cortina, lateral y círculo, en rotación
+        for k, sc in enumerate(scenes):
+            sc["wipe"] = k % 3
     return scenes
 
 
+def duracion_minima(scenes: list[dict]) -> float:
+    return sum(s["min"] for s in scenes)
+
+
 def etiqueta(s: dict) -> str:
-    return s["kind"] if s["kind"] != "word" else f"palabra {s['idx'] + 1}"
+    return f"palabra {s['idx'] + 1}" if "idx" in s else s["kind"]

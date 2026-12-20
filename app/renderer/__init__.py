@@ -20,7 +20,7 @@ from . import audio as _audio
 from . import estado as _estado
 from .base import FPS, H, W, EpisodioError, Estilo, ROOT_DIR, PREVIEW_DIR
 from .dibujo import Lienzo
-from .escenas import construir, etiqueta, normalizar
+from .escenas import construir, duracion_minima, etiqueta, normalizar
 
 __all__ = ["check", "render", "nombre_archivo", "carpeta_final", "EpisodioError", "ResultadoCheck"]
 
@@ -72,6 +72,7 @@ def _preparar(ep, cfg):
 def check(ep: dict, cfg: dict, frames: bool = False, validar_estado: bool = True) -> ResultadoCheck:
     """Equivale a --check: valida contra estado.json y revisa el layout del estado final de cada escena."""
     res = ResultadoCheck()
+    _estado.configurar(cfg)
     try:
         ep, scenes, lz = _preparar(ep, cfg)
     except EpisodioError as e:
@@ -80,6 +81,11 @@ def check(ep: dict, cfg: dict, frames: bool = False, validar_estado: bool = True
     if validar_estado:
         res.errores, res.avisos = _estado.validar(ep)
     res.layout, res.frames = lz.layout_check(keep_frames=frames)
+    if ep.get("formato") == "largo":
+        lo, hi = cfg["duraciones"]["largo_objetivo"]
+        minimo = duracion_minima(scenes)
+        if minimo > hi:
+            res.avisos.append(f"formato largo: solo las duraciones mínimas ya suman {minimo:.0f} s (objetivo {lo}-{hi} s)")
     return res
 
 
@@ -115,6 +121,10 @@ def render(ep: dict, cfg: dict, out: str | None = None, *, musica: bool | None =
     hook_voz = h["piece_starts"][habl[-1]] + h["piece_durs"][habl[-1]] if habl else 0.0
     if hook_voz > 3.0:
         log(f"AVISO: el gancho dura {hook_voz:.2f} s de voz (máximo 3 s)")
+    if ep.get("formato") == "largo":
+        lo, hi = cfg["duraciones"]["largo_objetivo"]
+        if not lo <= total <= hi:
+            log(f"AVISO: el video dura {total:.1f} s y el formato largo pide {lo}-{hi} s")
     mezcla = _audio.mezclar(scenes, clips, total, cfg, musica, log=log)
 
     fd, mix = tempfile.mkstemp(suffix=".wav", prefix="_mix_")

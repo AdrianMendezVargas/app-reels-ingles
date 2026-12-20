@@ -3,6 +3,7 @@
 JSON: una lista de episodios (formato de epNN.json) o {"episodios": [...]}.
 CSV: una fila por palabra; las filas con el mismo `episodio` forman un episodio. Columnas:
   episodio, tema, word, pron, trad, ex, sit, emoji          (obligatorias)
+  formato (corto | largo), reto_frase (con ___) + reto_respuesta,
   plantilla (quiz | error_comun | verdadero_falso | emojis), error_mal + error_bien, vf_frase + vf_respuesta (V/F),
   emojis (separados por espacio) + pista,
   gancho_tipo, hook_word, hook_emoji, pregunta, opcion_a, opcion_b, opcion_c, respuesta (A/B/C),
@@ -70,6 +71,10 @@ def leer_csv(texto: str) -> list[dict]:
             ep["gancho_tipo"] = p["gancho_tipo"]
         if p.get("hook_word"):
             ep["hook_word"] = p["hook_word"]
+        if p.get("formato"):
+            ep["formato"] = p["formato"]
+        if p.get("reto_frase") and p.get("reto_respuesta"):
+            ep["reto"] = {"sentence": p["reto_frase"], "answer": p["reto_respuesta"]}
         if p.get("plantilla"):
             ep["plantilla"] = p["plantilla"]
         if p.get("error_mal") and p.get("error_bien"):
@@ -112,6 +117,7 @@ def revisar(eps: list[dict], cfg: dict, *, completar_con_ia: bool = False, model
             ejecutor=None, carpetas=estado.CARPETAS_EPISODIOS) -> list[Item]:
     """Completa, numera y valida cada episodio. No guarda nada."""
     from renderer import check
+    estado.configurar(cfg)
     items: list[Item] = []
     sig = int(estado.siguiente_numero(carpetas=carpetas))
     usadas: dict[str, str] = {}      # palabra -> origen, para repetidas dentro del propio lote
