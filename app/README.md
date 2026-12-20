@@ -1,4 +1,4 @@
-# App de reels (fases 1 a 3)
+# App de reels (fases 1 a 4)
 
 Formulario, vista previa y render del formato quiz aprobado (`_build\episodes\ep12_v2.json`,
 `_build\preview\reel_12_prueba_v4_musica.mp4`). Los scripts de `_build` no se tocan.
@@ -39,6 +39,16 @@ los modelos y esfuerzos de los selectores salen de `ia.modelos` / `ia.esfuerzos`
    velocidades por idioma, música (activa por defecto, volumen, BPM), duraciones, colores, fuente y zona segura.
    Valida antes de guardar, muestra una vista previa del estilo con el episodio abierto y tiene
    «Restaurar valores originales». Todo queda en `config.json`.
+
+## Fase 4: plantillas
+En «1. Formulario» y en «4. Proponer con IA» eliges la **plantilla** (campo `plantilla` del JSON; sin él es `quiz`):
+- **Quiz** (el aprobado, sin cambios).
+- **Error común**: frase incorrecta con ✖ y hueco «Un nativo dice: ____»; la 1.ª palabra revela la forma correcta (`error.wrong`, `error.right`).
+- **Verdadero o falso**: afirmación con botones VERDADERO / FALSO; la 1.ª palabra revela la respuesta (`vf.statement`, `vf.answer`).
+- **Adivina con emojis**: 2 a 4 emojis y una pista; `hook_word` es una pista como `_ _ _ _`, nunca la palabra (`emojis.icons`, `emojis.pista`).
+Todas conservan la cuenta regresiva, las palabras y el CTA. El lote (CSV: columnas `plantilla`, `error_mal`, `error_bien`,
+`vf_frase`, `vf_respuesta`, `emojis`, `pista`; o JSON) las acepta. Para agregar otra, se añade su entrada en `plantillas.py`
+y su cuerpo del gancho en `renderer\dibujo.py`.
 
 ## Línea de comandos
 ```

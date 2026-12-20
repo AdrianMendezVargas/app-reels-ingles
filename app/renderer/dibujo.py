@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from .base import (BODY_W, HEAD_W, H, LETTERS, W, back, ease_out, font, pop, prog, slide)
-from .escenas import etiqueta
+from .escenas import etiqueta, texto_revelacion
 
 
 class Lienzo:
@@ -17,7 +17,7 @@ class Lienzo:
         self.ep = ep
         self.scenes = scenes
         self.st = st
-        self.quiz = ep["quiz"]
+        self.quiz = ep.get("quiz")
         self.words = ep["words"]
         self.sec = ep.get("cta_secondary")
         self.total = None            # se fija con el audio; sin él no hay barra de progreso
@@ -159,15 +159,110 @@ class Lienzo:
 
     # ------------------------------------------------------------------ escenas
     def draw_hook(self, d, s, t):
-        st, fb, ep, quiz = self.st, self.fb, self.ep, self.quiz
+        """Gancho: la parte común (encabezado, título, palabra grande, cuenta) y el cuerpo de cada plantilla."""
+        st, fb, ep = self.st, self.fb, self.ep
         self.header(d)
         ps = s["piece_starts"]
-        self.block(d, [quiz["question"]], font(fb, 62), 225, st.blanco, gap=1.15)
-        self.emoji(d, ep["hook_emoji"], 505, 190, t)
+        plantilla = ep.get("plantilla", "quiz")
+        self.block(d, [ep.get("hook_title") or self.quiz["question"]], font(fb, 62), 225, st.blanco, gap=1.15)
+        if plantilla == "emojis":
+            self.emoji_fila(d, ep["emojis"]["icons"], 505, t)
+        else:
+            self.emoji(d, ep["hook_emoji"], 505, 190, t)
         f_big = self.fit_word(d, ep["hook_word"], 180)
         f_pop = font(fb, int(f_big.size * pop(t)))
         shake = 16 * np.sin(t * 70) * (1 - prog(t, 0, 0.5)) if t < 90 else 0
         self.block(d, [ep["hook_word"]], f_pop, 620 + (f_big.size - f_pop.size) / 2, st.amarillo, maxw=HEAD_W, dx=shake)
+        {"quiz": self.cuerpo_quiz, "error_comun": self.cuerpo_error,
+         "verdadero_falso": self.cuerpo_vf, "emojis": self.cuerpo_emojis}[plantilla](d, t)
+        # cuenta regresiva durante la pausa
+        t_p = ps[-1]
+        pausa = float(s["pieces"][-1][1])
+        if 0 < t_p <= t < t_p + pausa:
+            n = 3 - int((t - t_p) / (pausa / 3))
+            d.ellipse((790, 420, 930, 560), fill=st.amarillo)
+            d.text((860, 490), str(n), font=font(fb, 90), fill=st.texto, anchor="mm")
+
+    def emoji_fila(self, d, icons, cy, t):
+        """Varios emojis en fila (plantilla emojis): entran uno tras otro y laten."""
+        n = len(icons)
+        size = {2: 190, 3: 170, 4: 140}[n]
+        gap = 230 if n < 4 else 200
+        for k, ch in enumerate(icons):
+            tk = t - 0.12 * k
+            beat = 1 + 0.12 * np.sin(np.pi * prog((t + 0.3 * k) % 1.2, 0, 0.3)) if t < 90 else 1
+            f = font(self.st.fuente_emoji, max(1, int(size * pop(max(tk, 0)) * beat)))
+            x = W / 2 + (k - (n - 1) / 2) * gap
+            d.text((x, cy), ch, font=f, anchor="mm", embedded_color=True)
+
+    def icono(self, d, tipo, cx, cy, r, col):
+        """✔ o ✖ dibujados con líneas (la fuente no trae esos símbolos)."""
+        w = max(4, r // 3)
+        if tipo == "ok":
+            d.line([(cx - r, cy), (cx - r * 0.3, cy + r * 0.7), (cx + r, cy - r * 0.7)], fill=col, width=w, joint="curve")
+        else:
+            d.line([(cx - r * 0.8, cy - r * 0.8), (cx + r * 0.8, cy + r * 0.8)], fill=col, width=w)
+            d.line([(cx - r * 0.8, cy + r * 0.8), (cx + r * 0.8, cy - r * 0.8)], fill=col, width=w)
+
+    def cuerpo_error(self, d, t):
+        """Lo que dices (con ✖) y un hueco para la forma de un nativo."""
+        st, fb, e = self.st, self.fb, self.ep["error"]
+        dx = (1 - ease_out(prog(t, 0.08, 0.25))) * 60
+        f = font(fb, 54)
+        lineas = self.wrapped(d, [e["wrong"]], f, 640)
+        h = 44 + 66 * len(lineas)
+        self.card(d, 140, 865, 940, 865 + h)
+        d.ellipse((165 + dx, 865 + h / 2 - 40, 245 + dx, 865 + h / 2 + 40), fill=(200, 40, 60))
+        self.icono(d, "x", 205 + dx, 865 + h / 2, 22, st.blanco)
+        y = 865 + 24
+        for ln in lineas:
+            d.text((275 + dx, y), ln, font=f, fill=st.texto)
+            self.cajas.append((275 + dx, y, 275 + dx + d.textlength(ln, font=f), y + f.size, ln))
+            self.check_box(f"texto '{ln[:28]}'", 275 + dx, 275 + dx + d.textlength(ln, font=f), y, y + f.size)
+            y += 66
+        y2 = 865 + h + 40
+        dx2 = (1 - ease_out(prog(t, 0.16, 0.25))) * 60
+        self.card(d, 140, y2, 940, y2 + 118)
+        d.ellipse((165 + dx2, y2 + 19, 245 + dx2, y2 + 99), fill=st.verde)
+        self.icono(d, "ok", 205 + dx2, y2 + 59, 24, st.blanco)
+        d.text((275 + dx2, y2 + 59), "Un nativo dice: ______", font=font(fb, 46), fill=st.gris, anchor="lm")
+
+    def cuerpo_vf(self, d, t):
+        """Afirmación y dos botones: VERDADERO / FALSO."""
+        st, fb, v = self.st, self.fb, self.ep["vf"]
+        lineas = self.wrapped(d, [v["statement"]], font(fb, 52), 720)
+        h = 44 + 62 * len(lineas)
+        dx = (1 - ease_out(prog(t, 0.08, 0.25))) * 60
+        self.card(d, 140, 865, 940, 865 + h)
+        yy = 865 + 24
+        for ln in lineas:
+            f = font(fb, 52)
+            w = d.textlength(ln, font=f)
+            self.check_box(f"texto '{ln[:28]}'", (W - w) / 2, (W + w) / 2, yy, yy + f.size)
+            d.text((W / 2, yy), ln, font=f, fill=st.texto, anchor="ma")
+            self.cajas.append(((W - w) / 2, yy, (W + w) / 2, yy + f.size, ln))
+            yy += 62
+        y = 865 + h + 30
+        for k, (txt, col, tipo) in enumerate((("VERDADERO", st.verde, "ok"), ("FALSO", (200, 40, 60), "x"))):
+            x0 = 140 + k * 410 + (1 - ease_out(prog(t, 0.16 + 0.08 * k, 0.25))) * (60 if k else -60)
+            self.check_box("botón", x0, x0 + 390, y, y + 130)
+            d.rounded_rectangle((x0, y, x0 + 390, y + 130), radius=36, fill=col)
+            self.icono(d, tipo, x0 + 55, y + 65, 20, st.blanco)
+            d.text((x0 + 90, y + 65), txt, font=font(fb, 40 if k == 0 else 48), fill=st.blanco, anchor="lm")
+
+    def cuerpo_emojis(self, d, t):
+        """Pista con letras y recuadro para pensar la respuesta."""
+        st, fb, e = self.st, self.fb, self.ep["emojis"]
+        pista = e.get("pista") or "¿Qué palabra en inglés es?"
+        lineas = self.wrapped(d, [pista], font(fb, 50), 700)
+        h = 44 + 62 * len(lineas)
+        dx = (1 - ease_out(prog(t, 0.1, 0.25))) * 60
+        self.card(d, 140, 900, 940, 900 + h)
+        self.block(d, lineas, font(fb, 50), 924 + dx * 0, st.texto, gap=1.24)
+        self.block(d, ["Piensa la palabra en inglés"], font(fb, 44), 900 + h + 40, st.blanco)
+
+    def cuerpo_quiz(self, d, t):
+        st, fb, quiz = self.st, self.fb, self.quiz
         # las 3 opciones están desde el primer cuadro: el espectador juega de inmediato
         for k, opt in enumerate(quiz["options"]):
             y = 865 + k * 140
@@ -181,13 +276,6 @@ class Lienzo:
             if d.textlength(opt, font=font(fb, size)) > 650:
                 self.check_box(f"opción '{opt[:28]}' no cabe", 270 + 0, 270 + 9999, y, y + 118)
             d.text((270 + dx, y + 59), opt, font=font(fb, size), fill=st.texto, anchor="lm")
-        # cuenta regresiva durante la pausa
-        t_p = ps[-1]
-        pausa = float(s["pieces"][-1][1])
-        if 0 < t_p <= t < t_p + pausa:
-            n = 3 - int((t - t_p) / (pausa / 3))
-            d.ellipse((790, 420, 930, 560), fill=st.amarillo)
-            d.text((860, 490), str(n), font=font(fb, 90), fill=st.texto, anchor="mm")
 
     def draw_word(self, d, s, t):
         st, fb = self.st, self.fb
@@ -209,7 +297,7 @@ class Lienzo:
         f_m = font(fb, 56)
         txt = w["trad"]
         if i == 0:  # revela la respuesta del quiz
-            txt = f"¡Era la {LETTERS[self.quiz['answer']]}! {txt}"
+            txt = texto_revelacion(self.ep) + txt
         ml = self.wrapped(d, [txt], f_m, 760)
         m_h = 44 + 66 * len(ml)
         t_m = ps[1] + 0.5
