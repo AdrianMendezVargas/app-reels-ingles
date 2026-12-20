@@ -17,27 +17,23 @@ header[data-testid="stHeader"] { background: transparent; }
 .hero h1 { font-size:1.45rem; margin:0; padding:0; color:#fff; letter-spacing:-.01em; }
 .hero p { margin:.1rem 0 0; color:#CBD5E1; font-size:.9rem; }
 .chips { display:flex; flex-wrap:wrap; gap:.4rem; margin:.1rem 0 1rem; }
-.chip { background:#F4F6FA; border:1px solid #E5E7EB; color:#374151; border-radius:999px; padding:.18rem .7rem; font-size:.8rem; }
+.chip { background:rgba(128,128,128,.12); border:1px solid rgba(128,128,128,.3); color:inherit; border-radius:999px; padding:.18rem .7rem; font-size:.8rem; }
 .chip b { color:#FF6B35; font-weight:600; }
 
 /* pestañas como pastillas */
-div[data-testid="stTabs"] [role="tablist"] { gap:.3rem; border-bottom:1px solid #E5E7EB; flex-wrap:wrap; }
+div[data-testid="stTabs"] [role="tablist"] { gap:.3rem; border-bottom:1px solid rgba(128,128,128,.3); flex-wrap:wrap; }
 div[data-testid="stTabs"] button[role="tab"] { border-radius:10px 10px 0 0; padding:.55rem .95rem; font-weight:500; }
-div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] { background:#FFF3EC; color:#E4501A; }
+div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] { background:rgba(255,107,53,.15); color:#FF6B35; }
 
 /* tarjetas */
-div[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px; border-color:#E5E7EB; }
-.sec-title { font-weight:600; font-size:1.02rem; margin:0 0 .15rem; color:#1F2937; }
-.sec-sub { color:#6B7280; font-size:.85rem; margin:0 0 .6rem; }
+div[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px; border-color:rgba(128,128,128,.3); }
+.sec-title { font-weight:600; font-size:1.02rem; margin:0 0 .15rem; }
+.sec-sub { opacity:.65; font-size:.85rem; margin:0 0 .6rem; }
 
 /* botones */
 .stButton > button, .stDownloadButton > button { border-radius:10px; font-weight:500; }
 .stButton > button[kind="primary"] { box-shadow:0 1px 2px rgba(255,107,53,.35); }
 
-/* barra lateral */
-section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color:#fff; }
-section[data-testid="stSidebar"] [data-testid="stMetricValue"] { color:#FF6B35; }
-section[data-testid="stSidebar"] .stButton > button { background:#FF6B35; color:#fff; border:0; }
 </style>
 """
 
