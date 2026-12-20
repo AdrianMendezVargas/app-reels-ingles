@@ -2,7 +2,7 @@
 
 ## Objetivo
 App local para mi PC, de un solo usuario, que genere reels verticales como la prueba aprobada
-(`_build\preview\reel_12_prueba_v4_musica.mp4`). El objetivo es mejorar la retención: antes la gente se iba a los 3 s.
+(`contenido\preview\reel_12_prueba_v4_musica.mp4`). El objetivo es mejorar la retención: antes la gente se iba a los 3 s.
 
 ## Decisiones
 - Python + Streamlit (se abre en el navegador), en la carpeta `app\`.
@@ -40,10 +40,10 @@ Cada fase debe quedar utilizable y la pruebo antes de seguir.
 
 ## Punto de partida
 - `Brief.md`: reglas de contenido, gancho, CTA y zona segura.
-- `_build\README.md`: pipeline y validaciones.
-- `_build\render_reel_v2.py` + `_build\episodes\ep12_v2.json`: formato aprobado.
+- `app\README.md`: estructura, código vs. contenido y uso.
+- `app\renderer\` + `app\ejemplos\ep12_v2.json`: formato aprobado.
   Música con `--musica`; exige `--out` y no actualiza `estado.json`.
-- `_build\estado.json`: palabras, ganchos y CTA ya usados.
+- `contenido\estado.json`: palabras, ganchos y CTA ya usados.
 - En la música del formato aprobado: el sonido de fondo lo genera el script. Si un video se publica
   con música de TikTok, generarlo sin `--musica`.
 - La música se hizo configurable como opción; debe seguir siéndolo.
