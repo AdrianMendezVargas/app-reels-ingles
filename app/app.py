@@ -14,6 +14,7 @@ import streamlit as st
 import ajustes_ui
 import ia
 import lote
+import tiktok_ui
 from config import load_config, save_config
 from renderer import EpisodioError, carpeta_final, check, nombre_archivo, render
 from renderer import estado
@@ -173,9 +174,9 @@ with st.sidebar:
     with st.expander("Palabras ya usadas"):
         st.write(", ".join(sorted({p for e in usados["episodios"] for p in e["palabras"]})) or "ninguna")
 
-tab_form, tab_prev, tab_render, tab_ia, tab_lote, tab_cal, tab_cfg = st.tabs(
+tab_form, tab_prev, tab_render, tab_ia, tab_lote, tab_cal, tab_cfg, tab_tt = st.tabs(
     ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote", "6. Calendario",
-     "7. Configuración"])
+     "7. Configuración", "8. TikTok"])
 
 # ---------------------------------------------------------------------- formulario
 with tab_form:
@@ -460,3 +461,6 @@ with tab_cal:
 
 with tab_cfg:
     ajustes_ui.tab_config(cfg, ep)
+
+with tab_tt:
+    tiktok_ui.tab_tiktok(cfg, ep)

@@ -37,3 +37,8 @@ desktop.ini
 # Scripts antiguos por episodio (reemplazados por render_reel.py)
 _build/make_reel*.py
 _build/_ep_block_base.txt
+
+# TikTok: credenciales, tokens y registro de envíos (locales, nunca al repo)
+app/tiktok_credenciales.json
+app/tiktok_tokens.json
+app/tiktok_enviados.json

@@ -67,6 +67,22 @@ y su cuerpo del gancho en `renderer\dibujo.py`.
   `pausa_reto`, `reto`, `resumen`, `promesa_larga`) se editan en Configuración.
 - La IA acepta formato (corto/largo) y plantilla.
 
+## Fase 6: enviar a TikTok como borrador
+
+Pestaña **8. TikTok**. Sube el reel a tu bandeja de borradores de TikTok (Content Posting API, modo *upload*, alcance `video.upload`) y lo publicas tú desde el móvil. No necesita la auditoría de TikTok.
+
+**Lo que tienes que hacer tú una vez:**
+1. Entra a developers.tiktok.com, crea una cuenta de desarrollador y una **app**.
+2. Añade los productos **Login Kit** y **Content Posting API** (activa el alcance `video.upload`).
+3. Registra una **Redirect URI con https** (TikTok no acepta `http://localhost`). Sirve cualquier página tuya o una de GitHub Pages: no necesita hacer nada, solo te vas a quedar con la URL de la barra de direcciones.
+4. Mientras la app no esté auditada, agrega tu cuenta de TikTok como **usuario de prueba** (Sandbox / Target Users) para poder autorizarla.
+5. Copia el **Client key** y el **Client secret** y pégalos en la pestaña (se guardan en `app/tiktok_credenciales.json`, ignorado por git) o ponlos en las variables `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` y `TIKTOK_REDIRECT_URI`.
+6. En la pestaña: «Generar enlace», autoriza en TikTok y pega la URL a la que te redirige. La app guarda el token y lo renueva sola (el acceso dura 2 h, la autorización 180 días).
+
+**Uso:** enviar un reel concreto, o «Enviar según el calendario»: manda los reels de las carpetas por fecha de hoy o anteriores que aún no se enviaron (el registro queda en `app/tiktok_enviados.json`). Para hacerlo solo cada día, programa en el Programador de tareas de Windows `python tiktok.py enviar-hoy` en la carpeta `app`.
+
+Límites de TikTok: 6 solicitudes por minuto (la app espera entre videos) y el enlace de subida vale 1 hora.
+
 ## Línea de comandos
 ```
 python -m renderer episodios\ep13.json --check
