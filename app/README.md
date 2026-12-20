@@ -74,7 +74,7 @@ Pestaña **8. TikTok**. Sube el reel a tu bandeja de borradores de TikTok (Conte
 **Lo que tienes que hacer tú una vez:**
 1. Entra a developers.tiktok.com, crea una cuenta de desarrollador y una **app**.
 2. Añade los productos **Login Kit** y **Content Posting API** (activa el alcance `video.upload`).
-3. Registra una **Redirect URI con https** (TikTok no acepta `http://localhost`). Sirve cualquier página tuya o una de GitHub Pages: no necesita hacer nada, solo te vas a quedar con la URL de la barra de direcciones.
+3. Registra una **Redirect URI con https** (TikTok no acepta `http://localhost`). Este repo ya trae las páginas en `docs/` (GitHub Pages, rama main, carpeta /docs): Redirect URI `https://adrianmendezvargas.github.io/app-reels-ingles/callback.html`, política de privacidad en `.../privacy.html`, términos en `.../terms.html` y sitio en `.../index.html`.
 4. Mientras la app no esté auditada, agrega tu cuenta de TikTok como **usuario de prueba** (Sandbox / Target Users) para poder autorizarla.
 5. Copia el **Client key** y el **Client secret** y pégalos en la pestaña (se guardan en `app/tiktok_credenciales.json`, ignorado por git) o ponlos en las variables `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` y `TIKTOK_REDIRECT_URI`.
 6. En la pestaña: «Generar enlace», autoriza en TikTok y pega la URL a la que te redirige. La app guarda el token y lo renueva sola (el acceso dura 2 h, la autorización 180 días).
