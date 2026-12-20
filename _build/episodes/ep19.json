@@ -1,0 +1,48 @@
+{
+  "number": "19",
+  "theme": "transporte",
+  "out_name": "reel_19_to_commute_traffic_jam_to_miss_the_bus.mp4",
+  "gancho_tipo": "pregunta de desafío",
+  "hook_word": "to commute",
+  "hook_pieces": [
+    [
+      "es",
+      "¿Sabes qué significa"
+    ],
+    [
+      "en",
+      "to commute"
+    ]
+  ],
+  "hook_screen": [
+    "\"to commute\"",
+    "¿Lo sabes? 3 segundos."
+  ],
+  "words": [
+    {
+      "word": "to commute",
+      "pron": "tu kuh-MYUT",
+      "trad": "viajar al trabajo o a la escuela todos los días",
+      "ex": "I commute to work by train every day."
+    },
+    {
+      "word": "traffic jam",
+      "pron": "TRA-fik JAM",
+      "trad": "atasco, embotellamiento",
+      "ex": "We were stuck in a traffic jam for an hour."
+    },
+    {
+      "word": "to miss the bus",
+      "pron": "tu MIS the BAS",
+      "trad": "perder el autobús",
+      "ex": "I woke up late and missed the bus again."
+    }
+  ],
+  "cta_mode": "write",
+  "cta_instruction_es": "Escribe en los comentarios una oración con una de estas palabras:",
+  "cta_sentence_en": "",
+  "cta_screen_sentence": "",
+  "cta_screen_hint": "escribe una oración con una de las palabras",
+  "cta_footer": "to commute · traffic jam · to miss the bus",
+  "cta_reward": "Comenta. Leo las mejores en el próximo video"
+}

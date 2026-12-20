@@ -1,0 +1,23 @@
+{
+  "number": "11",
+  "theme": "clima",
+  "out_name": "reel_11_humid_chilly_dress_up.mp4",
+  "gancho_tipo": "antes y después",
+  "hook_word": "humid",
+  "hook_pieces": [["es", "Antes no sabías esto."], ["en", "humid"], ["es", "Ahora sí."]],
+  "hook_screen": ["Antes no sabías", "esto. Ahora sí."],
+  "promise_text": "Hoy aprendes tres palabras sobre el clima.",
+  "promise_screen": ["3 palabras", "sobre el clima"],
+  "words": [
+    {"word": "humid", "pron": "HYOO-mid", "trad": "húmedo", "ex": "It is so humid today that I can barely breathe."},
+    {"word": "chilly", "pron": "CHIL-ee", "trad": "fresquito, con un poco de frío", "ex": "It gets chilly at night, so bring a sweater."},
+    {"word": "to dress up", "pron": "tu DRES up", "trad": "vestirse elegante, arreglarse", "ex": "We have to dress up for the wedding tonight."}
+  ],
+  "cta_mode": "fill",
+  "cta_instruction_es": "Completa esta frase en los comentarios con una de estas palabras:",
+  "cta_sentence_en": "Yesterday it was so humid outside.",
+  "cta_screen_sentence": "Yesterday it was so ___ outside.",
+  "cta_screen_hint": "completa con una de estas palabras",
+  "cta_footer": "humid · chilly · to dress up",
+  "cta_reward": "Comenta. Leo las mejores en el próximo video"
+}

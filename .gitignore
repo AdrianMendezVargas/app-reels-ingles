@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Temporales del render
+_build/_tmp_mix.wav
+*.tmp
+
+# Audio TTS generado (se regenera; caché por episodio)
+_build/audio_ep*/
+
+# Hojas de revisión generadas
+_build/preview/
+
+# Todos los videos (entregables, pruebas y renders)
+*.mp4
+*.mov
+*.mkv
+*.webm
+
+# Videos descartados (no se publican)
+videos descartados/
+
+# Respaldos y config local
+_build/Brief.bak.md
+.claude/settings.local.json
+
+# SO / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Scripts antiguos por episodio (reemplazados por render_reel.py)
+_build/make_reel*.py
+_build/_ep_block_base.txt

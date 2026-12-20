@@ -1,0 +1,64 @@
+{
+  "number": "12",
+  "theme": "estudios",
+  "out_name": "reel_12_to_cram_to_ace_to_skip.mp4",
+  "gancho_tipo": "pregunta de desafío",
+  "hook_word": "to cram",
+  "hook_pieces": [
+    [
+      "es",
+      "¿Qué significa"
+    ],
+    [
+      "en",
+      "to cram"
+    ]
+  ],
+  "words": [
+    {
+      "word": "to cram",
+      "pron": "tu KRAM",
+      "trad": "estudiar a última hora",
+      "ex": "I crammed all night before the exam.",
+      "sit": "La noche antes del examen…",
+      "emoji": "📚"
+    },
+    {
+      "word": "to ace",
+      "pron": "tu AYS",
+      "trad": "sacar una nota excelente",
+      "ex": "She aced the math test.",
+      "sit": "Y contra todo pronóstico…",
+      "emoji": "💯"
+    },
+    {
+      "word": "to skip",
+      "pron": "tu SKIP",
+      "trad": "faltar a clase, saltarse",
+      "ex": "He skipped class to go to the beach.",
+      "sit": "Al día siguiente, celebras así:",
+      "emoji": "🏖️"
+    }
+  ],
+  "cta_mode": "write",
+  "cta_instruction_es": "Escribe en los comentarios una oración con una de estas palabras:",
+  "cta_sentence_en": "",
+  "cta_screen_sentence": "",
+  "cta_screen_hint": "",
+  "cta_footer": "to cram · to ace · to skip",
+  "cta_reward": "Comenta. Te respondo corrigiendo la gramática",
+  "hook_screen": [
+    "",
+    ""
+  ],
+  "hook_emoji": "😰",
+  "quiz": {
+    "question": "Examen mañana y no has estudiado. Toca…",
+    "options": [
+      "Copiar en el examen",
+      "Estudiar a última hora",
+      "Faltar a clase"
+    ],
+    "answer": 1
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "number": "18",
+  "theme": "ocio",
+  "out_name": "reel_18_to_kill_time_bored_to_be_into.mp4",
+  "gancho_tipo": "frase cotidiana",
+  "hook_word": "to kill time",
+  "hook_pieces": [
+    [
+      "es",
+      "¿Cómo se dice?"
+    ],
+    [
+      "en",
+      "to kill time"
+    ]
+  ],
+  "hook_screen": [
+    "\"matar el tiempo\"",
+    "literal suena mal. ¿Cómo?"
+  ],
+  "words": [
+    {
+      "word": "to kill time",
+      "pron": "tu KIL taim",
+      "trad": "pasar el rato, matar el tiempo",
+      "ex": "We killed time at the airport before our flight."
+    },
+    {
+      "word": "bored",
+      "pron": "BORD",
+      "trad": "aburrido",
+      "ex": "I'm bored, so let's go for a walk."
+    },
+    {
+      "word": "to be into",
+      "pron": "tu bi IN-tu",
+      "trad": "gustarte mucho algo, ser fan de",
+      "ex": "My brother is really into video games."
+    }
+  ],
+  "cta_mode": "error",
+  "cta_instruction_es": "Encuentra el error en esta oración y escribe en los comentarios cómo se corrige:",
+  "cta_sentence_en": "",
+  "cta_screen_sentence": "He are really into jazz.",
+  "cta_screen_hint": "escribe el error y la corrección",
+  "cta_footer": "to kill time · bored · to be into",
+  "cta_reward": "Comenta. Leo las mejores en el próximo video"
+}

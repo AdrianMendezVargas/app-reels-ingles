@@ -1,0 +1,23 @@
+{
+  "number": "12",
+  "theme": "estudios",
+  "out_name": "reel_12_to_cram_to_ace_to_skip.mp4",
+  "gancho_tipo": "pregunta de desafío",
+  "hook_word": "to cram",
+  "hook_pieces": [["es", "¿Sabes qué significa"], ["en", "to cram"], ["es", "sin mirar?"]],
+  "hook_screen": ["¿Sabes qué", "significa sin mirar?"],
+  "promise_text": "Hoy aprendes tres palabras para la escuela.",
+  "promise_screen": ["3 palabras", "para la escuela"],
+  "words": [
+    {"word": "to cram", "pron": "tu KRAM", "trad": "estudiar a última hora", "ex": "I crammed all night before the exam."},
+    {"word": "to ace", "pron": "tu AYS", "trad": "sacar una nota excelente", "ex": "She aced the math test."},
+    {"word": "to skip", "pron": "tu SKIP", "trad": "faltar a clase, saltarse", "ex": "He skipped class to go to the beach."}
+  ],
+  "cta_mode": "write",
+  "cta_instruction_es": "Escribe en los comentarios una oración con una de estas palabras:",
+  "cta_sentence_en": "",
+  "cta_screen_sentence": "",
+  "cta_screen_hint": "",
+  "cta_footer": "to cram · to ace · to skip",
+  "cta_reward": "Comenta. Te respondo corrigiendo la gramática"
+}
