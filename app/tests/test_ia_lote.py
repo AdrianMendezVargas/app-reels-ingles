@@ -22,6 +22,34 @@ def cfg_ia():
     return c
 
 
+class TestPublicacion(unittest.TestCase):
+    def test_limpiar(self):
+        ep = ia.limpiar_publicacion({"descripcion": "Aprende #rent hoy  ", "hashtags": ["aprendeingles", "#Ingles", "# ingles", "#inglés fácil", ""]}, cfg_ia())
+        self.assertEqual(ep["descripcion"], "Aprende hoy")
+        self.assertEqual(ep["hashtags"], ["#aprendeingles", "#Ingles", "#inglésfácil"])
+        self.assertNotIn("hashtags", ia.limpiar_publicacion({"hashtags": []}, cfg_ia()))
+        self.assertEqual(ia.limpiar_publicacion({"hashtags": "#a #b"}, cfg_ia())["hashtags"], ["#a", "#b"])
+
+    def test_prompt_pide_publicacion(self):
+        p = ia.construir_prompt("casa", cfg_ia())
+        self.assertIn('"descripcion"', p)
+        self.assertIn('"hashtags"', p)
+
+    def test_proponer_publicacion(self):
+        r = '{"descripcion": "Texto #x", "hashtags": ["a", "b"]}'
+        d, t = ia.proponer_publicacion(ep12(), cfg_ia(), ejecutor=lambda p: r)
+        self.assertEqual((d, t), ("Texto", ["#a", "#b"]))
+        with self.assertRaises(ia.IAError):
+            ia.proponer_publicacion(ep12(), cfg_ia(), ejecutor=lambda p: "{}")
+
+    def test_proponer_limpia_publicacion(self):
+        c = cfg_ia()
+        ep = {**EJEMPLO_QUIZ, "number": "40", "descripcion": "Hola #x", "hashtags": ["uno", "#dos"]}
+        with mock.patch("ia.validar", return_value=[]):
+            r, probs = ia.proponer("casa", c, ejecutor=lambda p: json.dumps(ep))
+        self.assertEqual((r["descripcion"], r["hashtags"]), ("Hola", ["#uno", "#dos"]))
+
+
 class TestIA(unittest.TestCase):
     def test_extraer_json_con_ruido(self):
         t = 'Claro:\n```json\n{"a": 1}\n```\nlisto'

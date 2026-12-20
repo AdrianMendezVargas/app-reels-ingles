@@ -30,7 +30,16 @@ REGLAS = """Reglas del Brief (obligatorias):
   El texto de la pastilla secundaria (cta_secondary.text) es de UNA línea: máximo 24 caracteres (p. ej. «Guárdalo y repásalo»).
   La recompensa debe ser cumplible ("Leo las mejores en el próximo video").
 - No inventar datos que no se puedan verificar. No usar más de 4 palabras.
+- Publicación: "descripcion" es el texto del pie del video (1 o 2 frases en español, máximo 150 caracteres, con gancho de curiosidad,
+  que mencione de qué trata y termine invitando a comentar; sin hashtags dentro). "hashtags" son 5 a 8 hashtags recomendados
+  (cada uno empieza con # y no lleva espacios): mezcla de amplios (#aprendeingles), del tema del episodio y de nicho; sin repetir ni inventar marcas.
 - Rotar: gancho_tipo, cta_mode y secundario distintos a los del episodio anterior."""
+
+
+EJEMPLO_PUBLICACION = {
+    "descripcion": "¿Sabes pedirle algo a tu casero en inglés? 3 palabras de la casa que sí vas a usar. ¿Cuál no conocías? 👇",
+    "hashtags": ["#aprendeingles", "#inglesfacil", "#vocabularioingles", "#english", "#ingles", "#casa"],
+}
 
 
 class IAError(RuntimeError):
@@ -62,7 +71,7 @@ def construir_prompt(tema: str, cfg: dict, *, plantilla: str = "quiz", n_palabra
         (REGLAS.replace('3 o 4 palabras', '5 o 6 palabras').replace('No usar más de 4 palabras', 'No usar más de 6 palabras') if largo else REGLAS),
         _contexto_estado(),
         "Formato de salida: un único objeto JSON, sin texto antes ni después y sin bloques de código, "
-        "con exactamente estas claves (ejemplo de un episodio válido):\n" + json.dumps(pl["ejemplo"], ensure_ascii=False, indent=1),
+        "con exactamente estas claves (ejemplo de un episodio válido):\n" + json.dumps({**pl["ejemplo"], **EJEMPLO_PUBLICACION}, ensure_ascii=False, indent=1),
         f"Número de episodio: {numero or estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS)}. "
         f"Cantidad de palabras: {n_palabras}" + (" (formato largo)." if largo else "."),
     ]
@@ -134,6 +143,46 @@ def extraer_json(texto: str) -> dict:
     return obj
 
 
+def limpiar_publicacion(ep: dict, cfg: dict) -> dict:
+    """Deja descripcion (texto sin hashtags) y hashtags (con #, sin espacios ni repetidos, máx. 10) en orden.
+
+    Si la IA no los trajo o vienen vacíos, se quitan: la descripción de calendario usa entonces los de la serie.
+    """
+    desc = re.sub(r"\s+", " ", re.sub(r"(?<!\w)#\w+", "", str(ep.get("descripcion") or ""))).strip()
+    crudos = ep.get("hashtags") or []
+    if isinstance(crudos, str):
+        crudos = crudos.split()
+    tags: list[str] = []
+    for t in crudos:
+        t = "#" + re.sub(r"[^\w]", "", str(t).strip().lstrip("#"))
+        if len(t) > 1 and t.lower() not in [x.lower() for x in tags]:
+            tags.append(t)
+    for k, v in (("descripcion", desc), ("hashtags", tags[:10])):
+        if v:
+            ep[k] = v
+        else:
+            ep.pop(k, None)
+    return ep
+
+
+def proponer_publicacion(ep: dict, cfg: dict, *, modelo: str | None = None, esfuerzo: str | None = None,
+                         ejecutor=None) -> tuple[str, list[str]]:
+    """Pide solo la descripción y los hashtags de un episodio ya hecho. Devuelve (descripcion, hashtags)."""
+    run = ejecutor or (lambda p: ejecutar(p, cfg, modelo, esfuerzo))
+    serie = cfg["serie"]
+    prompt = "\n\n".join([
+        f"Eres community manager de la serie de reels «{serie['nombre']}» (materia: {serie['materia']}).",
+        "Escribe el texto de publicación de este episodio.\n" + REGLAS.split("- Publicación:")[1].split("- Rotar")[0].strip(),
+        "Episodio:\n" + json.dumps({k: ep.get(k) for k in ("theme", "gancho_tipo", "hook_word", "words")}, ensure_ascii=False),
+        "Hashtags habituales de la serie (puedes incluir los que encajen): " + " ".join(serie["hashtags"]),
+        "Responde solo con un objeto JSON, sin bloques de código: " + json.dumps(EJEMPLO_PUBLICACION, ensure_ascii=False),
+    ])
+    r = limpiar_publicacion(extraer_json(run(prompt)), cfg)
+    if not r.get("descripcion"):
+        raise IAError("La IA no devolvió una descripción.")
+    return r["descripcion"], r.get("hashtags", [])
+
+
 def validar(ep: dict, cfg: dict) -> list[str]:
     """Problemas que impiden usar la propuesta (formato, palabras repetidas, layout)."""
     from renderer import check
@@ -165,6 +214,7 @@ def proponer(tema: str, cfg: dict, *, modelo: str | None = None, esfuerzo: str |
             ep = {**ep, **{k: v for k, v in parcial.items() if v not in ("", None, [], {})}}
         if kw.get("numero"):
             ep["number"] = str(kw["numero"])
+        limpiar_publicacion(ep, cfg)
         problemas = validar(ep, cfg)
         if not problemas:
             return ep, []

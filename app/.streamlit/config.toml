@@ -1,2 +1,15 @@
 [server]
 address = "localhost"
+
+[theme]
+base = "light"
+primaryColor = "#FF6B35"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#1F2937"
+font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#1F2937"
+secondaryBackgroundColor = "#2B374A"
+textColor = "#E5E7EB"

@@ -124,25 +124,38 @@ def episodios_pendientes(carpeta: str | None = None, estado_path: str | None = N
     return out
 
 
+def hashtags_de(ep: dict, cfg: dict) -> list[str]:
+    """Hashtags del episodio (los que propuso la IA o editó el usuario); si no tiene, los de la serie."""
+    tags = [t for t in (ep.get("hashtags") or []) if str(t).strip()]
+    return tags or list(cfg["serie"]["hashtags"])
+
+
 def descripcion(ep: dict, cfg: dict) -> str:
-    """Texto para publicar: título del episodio + hashtags de la serie."""
-    palabras = ", ".join(w["word"] for w in ep.get("words", []))
-    return f"{cfg['serie']['nombre']} #{ep.get('number', '')}: {palabras}\n" + " ".join(cfg["serie"]["hashtags"])
+    """Texto listo para pegar al publicar: descripción del episodio + hashtags.
+
+    Sin descripción propia usa el título «Serie #N: palabras», como antes.
+    """
+    texto = str(ep.get("descripcion") or "").strip()
+    if not texto:
+        palabras = ", ".join(w["word"] for w in ep.get("words", []))
+        texto = f"{cfg['serie']['nombre']} #{ep.get('number', '')}: {palabras}"
+    return texto + "\n" + " ".join(hashtags_de(ep, cfg))
 
 
 def a_csv(plan: list[dict], cfg: dict) -> str:
-    """El calendario como CSV (fecha, orden del día, episodio, archivo, descripción) para abrir en Excel."""
+    """El calendario como CSV (fecha, orden del día, episodio, archivo, descripción y hashtags) para abrir en Excel."""
     import csv
     import io
     from renderer import nombre_archivo
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["fecha", "orden_dia", "episodio", "carpeta", "archivo", "descripcion"])
+    w.writerow(["fecha", "orden_dia", "episodio", "carpeta", "archivo", "descripcion", "hashtags"])
     for p in plan:
         ep = p["episodio"]
         archivo = ep.get("out_name") or (nombre_archivo(ep) if ep.get("words") else "")
         w.writerow([p["fecha"].isoformat(), p["orden_dia"], ep.get("number", ep.get("numero", "")),
-                    p["carpeta"], archivo, descripcion(ep, cfg) if ep.get("words") else ""])
+                    p["carpeta"], archivo, descripcion(ep, cfg) if ep.get("words") else "",
+                    " ".join(hashtags_de(ep, cfg)) if ep.get("words") else ""])
     return buf.getvalue()
 
 
