@@ -71,6 +71,16 @@ class TestIA(unittest.TestCase):
         self.assertIn("no fue válida", prompts[1])
 
 
+class TestVoz(unittest.TestCase):
+    def test_pieza_vacia_del_gancho_es_error(self):
+        from renderer import EpisodioError
+        from renderer.escenas import normalizar
+        ep = ep12()
+        ep["hook_pieces"] = [["es", "¿Qué significa"], ["en", "  "]]
+        with self.assertRaises(EpisodioError):
+            normalizar(ep)
+
+
 class TestLote(unittest.TestCase):
     def test_csv_agrupa_por_episodio(self):
         eps = lote.leer_csv(lote.PLANTILLA_CSV)

@@ -20,9 +20,11 @@ def normalizar(ep: dict) -> dict:
         raise EpisodioError("faltan campos: " + ", ".join(faltan))
     ep["number"] = str(ep["number"])
     ep["hook_pieces"] = [tuple(p) for p in ep["hook_pieces"]]
-    for lang, _ in ep["hook_pieces"]:
+    for lang, texto in ep["hook_pieces"]:
         if lang not in ("en", "es"):
             raise EpisodioError(f"idioma de pieza desconocido en el gancho: {lang}")
+        if not any(c.isalnum() for c in str(texto)):
+            raise EpisodioError(f"pieza de voz del gancho sin texto que leer: {texto!r}")
     for i, w in enumerate(ep["words"], 1):
         falta = [k for k in ("word", "pron", "trad", "ex", "sit", "emoji") if not str(w.get(k, "")).strip()]
         if falta:
