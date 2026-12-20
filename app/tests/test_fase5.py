@@ -130,3 +130,16 @@ class TestIdiomasYSeries(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPuntuacionSola(unittest.TestCase):
+    def test_hueco_al_final_no_crea_pieza_de_puntuacion(self):
+        ep = largo()
+        ep["cta_mode"] = "fill"
+        ep["cta_screen_sentence"] = "Every month I pay my ___."
+        ep["cta_screen_hint"] = "completa"
+        ep["reto"]["sentence"] = "I signed the ___."
+        for s in construir(normalizar(ep), cfg()):
+            for lang, texto in s["pieces"]:
+                if lang != "pause":
+                    self.assertTrue(any(c.isalnum() for c in texto), (s["kind"], texto))

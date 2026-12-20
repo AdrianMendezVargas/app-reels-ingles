@@ -115,6 +115,11 @@ def texto_revelacion(ep: dict) -> str:
     return "¡Era esta! "
 
 
+def _habla(texto: str) -> bool:
+    """True si el texto tiene algo que leer en voz (una pieza solo de puntuación, como «.», no genera audio)."""
+    return any(c.isalnum() for c in texto)
+
+
 def construir(ep: dict, cfg: dict) -> list[dict]:
     d = cfg["duraciones"]
     scenes = [dict(kind="hook", min=d["gancho"],
@@ -137,10 +142,10 @@ def construir(ep: dict, cfg: dict) -> list[dict]:
         r = ep["reto"]
         pre, _, post = r["sentence"].partition("___")
         voz = [("es", r.get("instruction_es") or "Reto rápido. Completa la frase:")]
-        if pre.strip():
+        if _habla(pre):
             voz.append(("en", pre.strip()))
         voz.append(("pause", str(d["pausa_reto"])))
-        if post.strip():
+        if _habla(post):
             voz.append(("en", post.strip()))
         voz.append(("en", r["answer"].strip()))
         scenes.append(dict(kind="reto", min=d["reto"], pieces=voz))
@@ -152,10 +157,10 @@ def construir(ep: dict, cfg: dict) -> list[dict]:
     if mode == "fill":
         # La voz lee la oración SIN la palabra del hueco: la respuesta solo aparece en pantalla.
         pre, _, post = ep["cta_screen_sentence"].partition("___")
-        if pre.strip():
+        if _habla(pre):
             voz.append(("en", pre.strip()))
         voz.append(("pause", pausa))
-        if post.strip():
+        if _habla(post):
             voz.append(("en", post.strip()))
     elif mode == "error":
         voz.append(("en", ep["cta_screen_sentence"]))
