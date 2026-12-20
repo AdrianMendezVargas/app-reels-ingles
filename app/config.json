@@ -1,7 +1,7 @@
 {
   "serie": {
     "nombre": "Inglés en 30 segundos",
-    "encabezado": "INGLÉS EN 30 SEGUNDOS · #{numero}",
+    "encabezado": "INGLÉS EN 30 SEGUNDOS",
     "hashtags": [
       "#aprendeingles",
       "#inglesfacil",
@@ -10,10 +10,11 @@
     ],
     "materia": "inglés",
     "idioma_objetivo": "en",
-    "idioma_base": "es"
+    "idioma_base": "es",
+    "estado": ""
   },
   "calendario": {
-    "videos_por_dia": 3,
+    "videos_por_dia": 1,
     "fecha_inicio": "",
     "dias_semana": [
       0,
@@ -132,6 +133,12 @@
     "cola": 0.25,
     "pausa_cta": 2.5,
     "promesa": 2.0,
+    "promesa_larga": 4.0,
+    "palabra_larga": 8.0,
+    "pausa_adivinar": 3.0,
+    "pausa_reto": 4.0,
+    "reto": 6.0,
+    "resumen": 7.0,
     "total_objetivo": [
       27,
       30
@@ -145,6 +152,21 @@
     "comando": "claude -p",
     "ignorar_api_key": true,
     "modelo": "sonnet",
-    "esfuerzo": "medium"
+    "esfuerzo": "medium",
+    "modelos": [
+      "opus",
+      "sonnet",
+      "haiku"
+    ],
+    "esfuerzos": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "arg_modelo": "--model {modelo}",
+    "arg_esfuerzo": "--effort {esfuerzo}",
+    "timeout_s": 300
   }
 }
