@@ -1,2 +1,9 @@
 [server]
 address = "localhost"
+
+# Sin [theme] fijo: Streamlit sigue el modo claro/oscuro del sistema; aquí solo se pone el acento.
+[theme.light]
+primaryColor = "#FF6B35"
+
+[theme.dark]
+primaryColor = "#FF6B35"

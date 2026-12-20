@@ -12,6 +12,8 @@ import pandas as pd
 import streamlit as st
 
 import ajustes_ui
+import calendario
+import estilo_ui
 import ia
 import lote
 import tiktok_ui
@@ -20,7 +22,7 @@ from renderer import EpisodioError, carpeta_final, check, nombre_archivo, render
 from renderer import estado
 from renderer.base import EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR, BUILD_DIR
 
-st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide")
+st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide", initial_sidebar_state="expanded")
 
 from plantillas import GANCHOS, PLANTILLAS, disponibles
 CTA_MODOS = {"write": "write: escribir una oración", "fill": "fill: completar el hueco",
@@ -54,6 +56,7 @@ def vacio() -> dict:
         "cta_mode": "write", "cta_instruction_es": "Escribe en los comentarios una oración con una de estas palabras:",
         "cta_screen_sentence": "", "cta_screen_hint": "", "cta_sentence_en": "",
         "cta_footer": "", "cta_reward": "", "cta_secondary": None,
+        "descripcion": "", "hashtags": [],
     }
 
 
@@ -96,6 +99,8 @@ def a_formulario(ep: dict):
     ss.f_sec_type = sec.get("type", "")
     ss.f_sec_text = sec.get("text", "")
     ss.f_sec_voice = sec.get("voice", "")
+    ss.f_descripcion = ep.get("descripcion", "") or ""
+    ss.f_hashtags = " ".join(ep.get("hashtags") or [])
     ss.editor_v = ss.get("editor_v", 0) + 1   # fuerza a los data_editor a tomar los datos nuevos
 
 
@@ -147,6 +152,11 @@ def desde_formulario() -> dict:
         if ss.get("f_sec_voice", "").strip():
             sec["voice"] = ss.f_sec_voice.strip()
         ep["cta_secondary"] = sec
+    tags = ia.limpiar_publicacion({"hashtags": ss.get("f_hashtags", "")}, cfg).get("hashtags")
+    if ss.get("f_descripcion", "").strip():
+        ep["descripcion"] = ss.f_descripcion.strip()
+    if tags:
+        ep["hashtags"] = tags
     if words:
         ep["out_name"] = nombre_archivo(ep)
     return ep
@@ -157,11 +167,10 @@ if "f_number" not in st.session_state:
 
 # ---------------------------------------------------------------------- barra lateral
 with st.sidebar:
-    st.header(cfg["serie"]["nombre"])
+    st.markdown(f"### 🎬 {cfg['serie']['nombre']}")
     disp = episodios_disponibles()
     sel = st.selectbox("Abrir episodio", ["(nuevo)"] + list(disp))
-    c1, c2 = st.columns(2)
-    if c1.button("Abrir", width="stretch"):
+    if st.button("Abrir" if sel != "(nuevo)" else "Empezar uno nuevo", width="stretch"):
         if sel == "(nuevo)":
             a_formulario(vacio())
         else:
@@ -169,101 +178,147 @@ with st.sidebar:
                 a_formulario(json.load(f))
         st.session_state.pop("check", None)
         st.rerun()
-    st.caption(f"Siguiente número libre (estado.json y JSON de episodios): **{estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS)}**")
     usados = estado.cargar()
-    with st.expander("Palabras ya usadas"):
-        st.write(", ".join(sorted({p for e in usados["episodios"] for p in e["palabras"]})) or "ninguna")
+    palabras_usadas = sorted({p for e in usados["episodios"] for p in e["palabras"]})
+    m = st.columns(2)
+    m[0].metric("Siguiente nº", estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS))
+    m[1].metric("Palabras usadas", len(palabras_usadas))
+    with st.expander("Ver palabras usadas"):
+        st.write(", ".join(palabras_usadas) or "ninguna")
 
-tab_form, tab_prev, tab_render, tab_ia, tab_lote, tab_cal, tab_cfg, tab_tt = st.tabs(
-    ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote", "6. Calendario",
-     "7. Configuración", "8. TikTok"])
+estilo_ui.aplicar(cfg["serie"]["nombre"])
+
+def sugerir_publicacion():
+    """Callback: pide a la IA descripción y hashtags del episodio actual y los pone en el formulario."""
+    ss = st.session_state
+    ss.pub_err = None
+    ep_a = desde_formulario()
+    if not ep_a.get("words"):
+        ss.pub_err = "Primero llena las palabras del episodio."
+        return
+    try:
+        modelo_p, esfuerzo_p = ss.get("ia_modelo"), ss.get("ia_esfuerzo")
+        d, t = ia.proponer_publicacion(ep_a, cfg, modelo=modelo_p, esfuerzo=esfuerzo_p)
+        ss.f_descripcion, ss.f_hashtags = d, " ".join(t)
+    except ia.IAError as e:
+        ss.pub_err = str(e)
+
+
+resumen_slot = st.container()
+
+tab_ia, tab_form, tab_prev, tab_render, tab_lote, tab_cal, tab_tt, tab_cfg = st.tabs(
+    ["🪄 Proponer con IA", "📝 Episodio", "👁️ Revisar", "🎞️ Render", "📦 Lote", "📅 Calendario", "🎵 TikTok", "⚙️ Ajustes"])
 
 # ---------------------------------------------------------------------- formulario
 with tab_form:
     v = st.session_state.editor_v
-    c = st.columns([1, 2, 2])
-    c[0].text_input("Número", key="f_number")
-    c[1].text_input("Tema", key="f_theme", placeholder="viajes, trabajo, vida diaria, estudios…")
-    c[2].selectbox("Tipo de gancho", GANCHOS, key="f_gancho_tipo")
-
-    st.radio("Formato", ["corto", "largo"], key="f_formato", horizontal=True,
-             format_func={"corto": "Corto (3 o 4 palabras, 27-30 s)", "largo": "Largo (5 o 6 palabras, reto y resumen, 65-90 s)"}.get)
-    st.selectbox("Plantilla", disponibles(), format_func=lambda k: PLANTILLAS[k]["nombre"], key="f_plantilla",
-                 help=PLANTILLAS[st.session_state.f_plantilla]["descripcion"])
+    with st.container(border=True):
+        estilo_ui.seccion("Datos del episodio", "Número, tema y estructura del video.")
+        c = st.columns([1, 2, 2])
+        c[0].text_input("Número", key="f_number")
+        c[1].text_input("Tema", key="f_theme", placeholder="viajes, trabajo, vida diaria, estudios…")
+        c[2].selectbox("Tipo de gancho", GANCHOS, key="f_gancho_tipo")
+        c = st.columns(2)
+        c[0].radio("Formato", ["corto", "largo"], key="f_formato", horizontal=True,
+                   format_func={"corto": "Corto · 3-4 palabras · 30 s", "largo": "Largo · 5-6 palabras · 65-90 s"}.get)
+        c[1].selectbox("Plantilla", disponibles(), format_func=lambda k: PLANTILLAS[k]["nombre"], key="f_plantilla",
+                       help=PLANTILLAS[st.session_state.f_plantilla]["descripcion"])
     pl = st.session_state.f_plantilla
-    st.subheader("Gancho (" + PLANTILLAS[pl]["nombre"].lower() + ")")
-    c = st.columns([3, 1])
-    c[0].text_input("Palabra grande del gancho", key="f_hook_word",
-                    help="Visible desde el primer fotograma. En «Adivina con emojis» es una pista con guiones bajos, no la palabra.")
-    c[1].text_input("Emoji", key="f_hook_emoji", disabled=(pl == "emojis"))
-    if pl == "quiz":
-        st.text_input("Pregunta del quiz (arriba)", key="f_question")
-        c = st.columns(3)
-        for k in range(3):
-            c[k].text_input(f"Opción {'ABC'[k]}", key=f"f_opt{k}")
-        st.radio("Respuesta correcta", [0, 1, 2], format_func=lambda k: "ABC"[k], key="f_answer", horizontal=True)
-    else:
-        st.text_input("Texto de arriba (vacío = el de la plantilla)", key="f_hook_title")
-        if pl == "error_comun":
-            c = st.columns(2)
-            c[0].text_input("Frase incorrecta (lo que se dice mal)", key="f_err_wrong")
-            c[1].text_input("Forma correcta (se revela con la 1.ª palabra)", key="f_err_right")
-        elif pl == "verdadero_falso":
-            st.text_input("Afirmación", key="f_vf_statement")
-            st.radio("Respuesta", [True, False], format_func=lambda b: "Verdadero" if b else "Falso", key="f_vf_answer", horizontal=True)
+    with st.container(border=True):
+        estilo_ui.seccion("Gancho · " + PLANTILLAS[pl]["nombre"], "Lo primero que ve y oye el espectador.")
+        c = st.columns([3, 1])
+        c[0].text_input("Palabra grande del gancho", key="f_hook_word",
+                        help="Visible desde el primer fotograma. En «Adivina con emojis» es una pista con guiones bajos, no la palabra.")
+        c[1].text_input("Emoji", key="f_hook_emoji", disabled=(pl == "emojis"))
+        if pl == "quiz":
+            st.text_input("Pregunta del quiz (arriba)", key="f_question")
+            c = st.columns(3)
+            for k in range(3):
+                c[k].text_input(f"Opción {'ABC'[k]}", key=f"f_opt{k}")
+            st.radio("Respuesta correcta", [0, 1, 2], format_func=lambda k: "ABC"[k], key="f_answer", horizontal=True)
         else:
-            c = st.columns(2)
-            c[0].text_input("Emojis (2 a 4, separados por espacio)", key="f_emo_icons")
-            c[1].text_input("Pista", key="f_emo_pista", placeholder="Se paga cada mes · 4 letras")
-    st.caption("Voz del gancho: cada idioma en su propia pieza (nunca inglés dentro de una pieza en español). "
-               f"Después se agrega una pausa de {cfg['duraciones']['pausa_quiz']} s con cuenta regresiva.")
-    st.session_state.f_hook_pieces_val = st.data_editor(
-        st.session_state.f_hook_pieces, key=f"ed_hook_{v}", num_rows="dynamic", width="stretch",
-        column_config={"idioma": st.column_config.SelectboxColumn("idioma", options=["es", "en"], required=True),
-                       "texto": st.column_config.TextColumn("texto")})
+            st.text_input("Texto de arriba (vacío = el de la plantilla)", key="f_hook_title")
+            if pl == "error_comun":
+                c = st.columns(2)
+                c[0].text_input("Frase incorrecta (lo que se dice mal)", key="f_err_wrong")
+                c[1].text_input("Forma correcta (se revela con la 1.ª palabra)", key="f_err_right")
+            elif pl == "verdadero_falso":
+                st.text_input("Afirmación", key="f_vf_statement")
+                st.radio("Respuesta", [True, False], format_func=lambda b: "Verdadero" if b else "Falso", key="f_vf_answer", horizontal=True)
+            else:
+                c = st.columns(2)
+                c[0].text_input("Emojis (2 a 4, separados por espacio)", key="f_emo_icons")
+                c[1].text_input("Pista", key="f_emo_pista", placeholder="Se paga cada mes · 4 letras")
+        st.caption("Voz del gancho: cada idioma en su propia pieza (nunca inglés dentro de una pieza en español). "
+                   f"Después se agrega una pausa de {cfg['duraciones']['pausa_quiz']} s con cuenta regresiva.")
+        st.session_state.f_hook_pieces_val = st.data_editor(
+            st.session_state.f_hook_pieces, key=f"ed_hook_{v}", num_rows="dynamic", width="stretch",
+            column_config={"idioma": st.column_config.SelectboxColumn("idioma", options=["es", "en"], required=True),
+                           "texto": st.column_config.TextColumn("texto")})
 
-    st.subheader("Palabras (5 o 6)" if st.session_state.f_formato == "largo" else "Palabras (3 o 4)")
-    st.session_state.f_words_val = st.data_editor(
-        st.session_state.f_words, key=f"ed_words_{v}", num_rows="dynamic", width="stretch",
-        column_config={c_: st.column_config.TextColumn(COL_NOMBRES[c_]) for c_ in COLS})
-    st.caption("La primera palabra revela la respuesta del quiz: “¡Era la B! <traducción>”.")
+
+    with st.container(border=True):
+        estilo_ui.seccion("Palabras (5 o 6)" if st.session_state.f_formato == "largo" else "Palabras (3 o 4)")
+        st.session_state.f_words_val = st.data_editor(
+            st.session_state.f_words, key=f"ed_words_{v}", num_rows="dynamic", width="stretch",
+            column_config={c_: st.column_config.TextColumn(COL_NOMBRES[c_]) for c_ in COLS})
+        st.caption("La primera palabra revela la respuesta del quiz: “¡Era la B! <traducción>”.")
+
 
     if st.session_state.f_formato == "largo":
-        st.subheader("Formato largo: promesa y mini-reto")
-        c = st.columns(2)
-        c[0].text_input("Título de la promesa (vacío = «N palabras»)", key="f_promise_title")
-        c[1].text_input("Subtítulo (vacío = «y un reto al final»)", key="f_promise_sub")
-        c = st.columns(2)
-        c[0].text_input("Oración del reto, en inglés con ___", key="f_reto_sentence")
-        c[1].text_input("Respuesta del reto", key="f_reto_answer")
-        st.caption("Cada palabra: se dice sin traducción, hay 3 s para adivinar y luego se revela. "
-                   "Al final: mini-reto con 4 s, resumen y CTA. La transición cambia en cada escena.")
+        with st.container(border=True):
+            estilo_ui.seccion("Formato largo: promesa y mini-reto")
+            c = st.columns(2)
+            c[0].text_input("Título de la promesa (vacío = «N palabras»)", key="f_promise_title")
+            c[1].text_input("Subtítulo (vacío = «y un reto al final»)", key="f_promise_sub")
+            c = st.columns(2)
+            c[0].text_input("Oración del reto, en inglés con ___", key="f_reto_sentence")
+            c[1].text_input("Respuesta del reto", key="f_reto_answer")
+            st.caption("Cada palabra: se dice sin traducción, hay 3 s para adivinar y luego se revela. "
+                       "Al final: mini-reto con 4 s, resumen y CTA. La transición cambia en cada escena.")
 
-    st.subheader("CTA")
-    st.selectbox("Modo", list(CTA_MODOS), format_func=CTA_MODOS.get, key="f_cta_mode")
-    st.text_input("Instrucción hablada (español)", key="f_cta_instruction_es")
-    mode = st.session_state.f_cta_mode
-    if mode in ("fill", "error"):
-        st.text_input("Oración en pantalla (inglés)" + (" con ___ en el hueco" if mode == "fill" else " con un error"),
-                      key="f_cta_screen_sentence")
-        st.text_input("Pista bajo la oración", key="f_cta_screen_hint")
-    c = st.columns(2)
-    c[0].text_input("Pie (vacío = las palabras separadas por ·)", key="f_cta_footer")
-    c[1].text_input("Recompensa", key="f_cta_reward", placeholder="Fijo la mejor corrección")
-    with st.expander("Textos opcionales de la tarjeta"):
-        st.text_input("Título", key="f_cta_title")
-        if mode in ("write", "correct"):
-            st.text_input("Línea A", key="f_cta_line_a")
-            st.text_input("Línea B", key="f_cta_line_b")
-    c = st.columns([1, 2, 2])
-    c[0].selectbox("Secundario", list(SEC_TIPOS), format_func=SEC_TIPOS.get, key="f_sec_type")
-    c[1].text_input("Texto de la pastilla", key="f_sec_text", disabled=not st.session_state.f_sec_type)
-    c[2].text_input("Frase hablada (opcional)", key="f_sec_voice", disabled=not st.session_state.f_sec_type)
+    with st.container(border=True):
+        estilo_ui.seccion("Llamada a la acción (CTA)", "Qué le pides al espectador al final.")
+        st.selectbox("Modo", list(CTA_MODOS), format_func=CTA_MODOS.get, key="f_cta_mode")
+        st.text_input("Instrucción hablada (español)", key="f_cta_instruction_es")
+        mode = st.session_state.f_cta_mode
+        if mode in ("fill", "error"):
+            st.text_input("Oración en pantalla (inglés)" + (" con ___ en el hueco" if mode == "fill" else " con un error"),
+                          key="f_cta_screen_sentence")
+            st.text_input("Pista bajo la oración", key="f_cta_screen_hint")
+        c = st.columns(2)
+        c[0].text_input("Pie (vacío = las palabras separadas por ·)", key="f_cta_footer")
+        c[1].text_input("Recompensa", key="f_cta_reward", placeholder="Fijo la mejor corrección")
+        with st.expander("Textos opcionales de la tarjeta"):
+            st.text_input("Título", key="f_cta_title")
+            if mode in ("write", "correct"):
+                st.text_input("Línea A", key="f_cta_line_a")
+                st.text_input("Línea B", key="f_cta_line_b")
+        c = st.columns([1, 2, 2])
+        c[0].selectbox("Secundario", list(SEC_TIPOS), format_func=SEC_TIPOS.get, key="f_sec_type")
+        c[1].text_input("Texto de la pastilla", key="f_sec_text", disabled=not st.session_state.f_sec_type)
+        c[2].text_input("Frase hablada (opcional)", key="f_sec_voice", disabled=not st.session_state.f_sec_type)
+
+    with st.container(border=True):
+        estilo_ui.seccion("Publicación", "Descripción y hashtags para pegar al subir el video. También van al CSV del calendario.")
+        st.text_area("Descripción", key="f_descripcion", height=90, max_chars=300,
+                     placeholder="Texto del pie del video (sin hashtags)…")
+        st.text_input("Hashtags (separados por espacio)", key="f_hashtags", placeholder="#aprendeingles #inglesfacil …",
+                      help="Vacío = se usan los hashtags de la serie (pestaña Ajustes).")
+        st.button("✨ Sugerir descripción y hashtags con IA", on_click=sugerir_publicacion,
+                  help="Usa las palabras y el tema del episodio; reemplaza lo de arriba.")
+        if st.session_state.get("pub_err"):
+            st.error(st.session_state.pub_err)
 
     ep = desde_formulario()
-    st.divider()
+    with resumen_slot:
+        estilo_ui.chips([("Episodio", ep["number"]), ("Tema", ep["theme"]), ("Plantilla", PLANTILLAS[ep["plantilla"]]["nombre"]),
+                         ("Formato", ep["formato"]), ("Palabras", ", ".join(w["word"] for w in ep["words"]))])
+    if ep.get("words"):
+        st.markdown("**Así se publicará** (pasa el ratón por el bloque para copiar):")
+        estilo_ui.publicacion_copiable(calendario.descripcion(ep, cfg))
     c = st.columns([1, 3])
-    if c[0].button("Guardar episodio", type="primary"):
+    if c[0].button("💾 Guardar episodio", type="primary"):
         os.makedirs(EPISODIOS_DIR, exist_ok=True)
         ruta = os.path.join(EPISODIOS_DIR, f"{estado.prefijo()}ep{ep['number']}.json")
         with open(ruta, "w", encoding="utf-8") as f:
@@ -334,6 +389,10 @@ with tab_render:
         cc[1].write("**Escenas**")
         cc[1].table(pd.DataFrame(u["escenas"], columns=["escena", "inicio (s)", "duración (s)"]))
         cc[1].caption("La voz no se puede escuchar desde aquí antes de entregar: revisa la pronunciación de cada palabra.")
+        if ep.get("words"):
+            cc[1].markdown("**Texto para publicar**")
+            with cc[1]:
+                estilo_ui.publicacion_copiable(calendario.descripcion(ep, cfg))
 
 
 # ---------------------------------------------------------------------- IA
@@ -368,15 +427,21 @@ def abrir_de_lote(ep_l: dict):
 with tab_ia:
     st.caption("La IA usa tu suscripción de Claude (`claude -p`), sin clave de API. Revisa la propuesta, pásala al "
                "formulario y renderiza solo cuando la apruebes.")
-    modelo, esfuerzo = selector_ia("ia")
-    formato_ia = st.radio("Formato", ["corto", "largo"], horizontal=True, key="ia_formato")
-    plantilla_ia = st.selectbox("Plantilla", disponibles(), format_func=lambda k: PLANTILLAS[k]["nombre"], key="ia_plantilla")
-    c = st.columns([3, 1, 2, 2])
-    tema = c[0].text_input("Tema", key="ia_tema", placeholder="viajes, trabajo, vida diaria, estudios…")
-    n_pal = c[1].selectbox("Palabras", [3, 4, 5, 6], key="ia_n", help="Corto: 3 o 4. Largo: 5 o 6.")
-    gancho = c[2].selectbox("Gancho", ["(la IA elige)"] + GANCHOS, key="ia_gancho")
-    cta = c[3].selectbox("CTA", ["(la IA elige)"] + list(CTA_MODOS), key="ia_cta")
-    if st.button("Generar propuesta", type="primary", disabled=not tema.strip()):
+    with st.container(border=True):
+        estilo_ui.seccion("Modelo", "La propuesta incluye también descripción y hashtags recomendados.")
+        modelo, esfuerzo = selector_ia("ia")
+    with st.container(border=True):
+        estilo_ui.seccion("¿Qué video quieres?")
+        c = st.columns([1, 2])
+        formato_ia = c[0].radio("Formato", ["corto", "largo"], horizontal=True, key="ia_formato")
+        plantilla_ia = c[1].selectbox("Plantilla", disponibles(), format_func=lambda k: PLANTILLAS[k]["nombre"], key="ia_plantilla")
+        c = st.columns([3, 1, 2, 2])
+        tema = c[0].text_input("Tema", key="ia_tema", placeholder="viajes, trabajo, vida diaria, estudios…")
+        n_pal = c[1].selectbox("Palabras", [3, 4, 5, 6], key="ia_n", help="Corto: 3 o 4. Largo: 5 o 6.")
+        gancho = c[2].selectbox("Gancho", ["(la IA elige)"] + GANCHOS, key="ia_gancho")
+        cta = c[3].selectbox("CTA", ["(la IA elige)"] + list(CTA_MODOS), key="ia_cta")
+        generar = st.button("✨ Generar propuesta", type="primary", disabled=not tema.strip())
+    if generar:
         with st.spinner(f"Pidiendo la propuesta a Claude ({modelo}, esfuerzo {esfuerzo})…"):
             try:
                 st.session_state.ia_res = ia.proponer(
@@ -393,12 +458,24 @@ with tab_ia:
             st.warning("Problema: " + m)
         if not probs:
             st.success("La propuesta pasa las validaciones. Revísala antes de usarla.")
-        st.json(prop, expanded=False)
+        with st.container(border=True):
+            estilo_ui.seccion("Propuesta: " + (prop.get("theme") or tema),
+                              "Palabras: " + ", ".join(w.get("word", "") for w in prop.get("words", [])))
+            cg = st.columns(2)
+            cg[0].markdown(f"**Gancho** · {prop.get('gancho_tipo', '')}  \n{prop.get('hook_word', '')} {prop.get('hook_emoji', '')}")
+            cg[1].markdown(f"**CTA** · {prop.get('cta_mode', '')}  \n{prop.get('cta_reward', '')}")
+            st.markdown("**Descripción y hashtags recomendados** (pasa el ratón por el bloque para copiar):")
+            estilo_ui.publicacion_copiable(calendario.descripcion(prop, cfg))
+            if not prop.get("descripcion"):
+                st.caption("La IA no incluyó descripción: se usa el título de la serie y sus hashtags. "
+                           "Puedes pedirla en «📝 Episodio» con «Sugerir descripción y hashtags».")
+        with st.expander("JSON completo de la propuesta"):
+            st.json(prop, expanded=False)
         c = st.columns(2)
         c[0].button("Pasar al formulario", type="primary", on_click=cargar_propuesta, args=(prop,))
         if st.session_state.pop("ia_pasada", False):
-            st.success("Cargada en el formulario: ve a la pestaña «1. Formulario».")
-        c[1].caption("Después ve a la pestaña «1. Formulario». «Generar propuesta» otra vez da otra versión.")
+            st.success("Cargada en el formulario: ve a la pestaña «📝 Episodio».")
+        c[1].caption("Después ve a la pestaña «📝 Episodio». «Generar propuesta» otra vez da otra versión.")
 
 # ---------------------------------------------------------------------- lote
 with tab_lote:

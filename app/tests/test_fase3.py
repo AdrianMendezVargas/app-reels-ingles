@@ -81,6 +81,18 @@ class TestCalendarioExtra(unittest.TestCase):
         self.assertIn("#aprendeingles", filas[1][5])
         self.assertIn(ep["words"][0]["word"], descripcion(ep, c))
 
+    def test_csv_con_descripcion_y_hashtags_propios(self):
+        c = copy.deepcopy(C.DEFAULTS)
+        with open(EP13, encoding="utf-8") as f:
+            ep = json.load(f)
+        ep.update({"descripcion": "¿Sabes pedir algo al casero?", "hashtags": ["#casa", "#rent"]})
+        plan = programar([ep], c, root="/nada", hoy=dt.date(2026, 12, 20))
+        filas = list(csv.reader(io.StringIO(a_csv(plan, c))))
+        self.assertEqual(filas[0][-1], "hashtags")
+        self.assertEqual(filas[1][5], "¿Sabes pedir algo al casero?\n#casa #rent")
+        self.assertEqual(filas[1][6], "#casa #rent")
+        self.assertNotIn("#aprendeingles", filas[1][5])
+
 
 @unittest.skipUnless(os.path.exists(FUENTE), "necesita una fuente de Linux para dibujar")
 class TestPestañas(unittest.TestCase):

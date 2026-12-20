@@ -41,7 +41,7 @@ los modelos y esfuerzos de los selectores salen de `ia.modelos` / `ia.esfuerzos`
    «Restaurar valores originales». Todo queda en `config.json`.
 
 ## Fase 4: plantillas
-En «1. Formulario» y en «4. Proponer con IA» eliges la **plantilla** (campo `plantilla` del JSON; sin él es `quiz`):
+En «📝 Episodio» y en «🪄 Proponer con IA» eliges la **plantilla** (campo `plantilla` del JSON; sin él es `quiz`):
 - **Quiz** (el aprobado, sin cambios).
 - **Error común**: frase incorrecta con ✖ y hueco «Un nativo dice: ____»; la 1.ª palabra revela la forma correcta (`error.wrong`, `error.right`).
 - **Verdadero o falso**: afirmación con botones VERDADERO / FALSO; la 1.ª palabra revela la respuesta (`vf.statement`, `vf.answer`).
@@ -58,7 +58,7 @@ y su cuerpo del gancho en `renderer\dibujo.py`.
 - **Historial propio por serie** (`serie.estado`, p. ej. `_build/estado_frances.json`): así las palabras de otra materia
   no chocan con las de inglés. Sus episodios (`app\episodios\frances_epNN.json`) y su audio llevan el prefijo de la serie.
   Vacío = `_build\estado.json`, que no cambia.
-- **Formato largo (65-90 s)**: en «1. Formulario» elige *Largo* (o `"formato": "largo"` en el JSON; en el lote, columnas
+- **Formato largo (65-90 s)**: en «📝 Episodio» elige *Largo* (o `"formato": "largo"` en el JSON; en el lote, columnas
   `formato`, `reto_frase`, `reto_respuesta`). Estructura del Brief: gancho, promesa («5 palabras»), 5 o 6 bloques de
   palabra (se dice sin traducción, 3 s para adivinar con cuenta regresiva, revelación y ejemplo), mini-reto con 4 s,
   resumen y CTA. La transición (y su sonido) rota entre cortina, lateral y círculo, nunca igual dos veces seguidas.
@@ -108,3 +108,11 @@ python -m renderer episodios\ep13.json --final
 ```
 python -m unittest discover tests
 ```
+
+## Descripción y hashtags
+
+La IA propone, junto con cada episodio, una **descripción** (pie del video, sin hashtags) y de 5 a 8 **hashtags** recomendados
+(campos `descripcion` y `hashtags` del JSON). Se muestran en un bloque que se copia con un clic, se guardan con el episodio y
+van al CSV del calendario (columnas `descripcion`, con los hashtags al final, y `hashtags`). En «📝 Episodio» puedes editarlos o
+pedir solo esto con «Sugerir descripción y hashtags con IA». Si un episodio no los trae, se usa el título de la serie y
+los hashtags de «⚙️ Ajustes», como antes.

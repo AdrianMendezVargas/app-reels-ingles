@@ -25,7 +25,7 @@ NOMBRES_COLOR = {"fondo": "Fondo", "texto": "Texto sobre tarjeta", "acento": "Ac
 # ---------------------------------------------------------------------- calendario
 def tab_calendario(cfg: dict, ep: dict | None = None):
     cal = cfg["calendario"]
-    st.caption(f"**{cal['videos_por_dia']} videos por día**. Cámbialo en «7. Configuración». "
+    st.caption(f"**{cal['videos_por_dia']} videos por día**. Cámbialo en «⚙️ Ajustes». "
                "Aquí ves cómo se repartirían los episodios guardados que aún no son finales; "
                "el render *Final* usa este mismo calendario para elegir la carpeta del día.")
     pend = calendario.episodios_pendientes()
@@ -33,7 +33,7 @@ def tab_calendario(cfg: dict, ep: dict | None = None):
                             help="Solo para imaginar el calendario; no crea nada.")
     eps = list(pend) + [{"number": f"··{i + 1}"} for i in range(int(extra))]
     if not eps:
-        st.info("No hay episodios guardados pendientes. Guarda uno en «1. Formulario» o sube un lote, "
+        st.info("No hay episodios guardados pendientes. Guarda uno en «📝 Episodio» o sube un lote, "
                 "o agrega episodios de ejemplo arriba.")
         return
     try:
