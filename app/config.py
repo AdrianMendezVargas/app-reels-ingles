@@ -90,6 +90,16 @@ DEFAULTS: dict = {
         "comando": "claude -p",
         # Nunca usar ANTHROPIC_API_KEY: se quita del entorno al llamar a Claude Code.
         "ignorar_api_key": True,
+        # Modelo y esfuerzo por defecto de las propuestas (se eligen también en la app).
+        "modelo": "sonnet",
+        "esfuerzo": "medium",
+        # Opciones de los selectores: se pueden agregar modelos sin tocar código.
+        "modelos": ["opus", "sonnet", "haiku"],
+        "esfuerzos": ["low", "medium", "high", "xhigh", "max"],
+        # Cómo se pasan al comando. Si tu versión de claude usa otros nombres, cámbialos aquí.
+        "arg_modelo": "--model {modelo}",
+        "arg_esfuerzo": "--effort {esfuerzo}",
+        "timeout_s": 300,
     },
 }
 

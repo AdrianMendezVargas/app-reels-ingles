@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import hashlib
 import json
 import os
@@ -11,7 +12,7 @@ import wave
 
 import numpy as np
 
-from .base import SR, BUILD_DIR
+from .base import SR, BUILD_DIR, EpisodioError
 
 
 class Voz:
@@ -40,9 +41,22 @@ class Voz:
             import edge_tts
             mp3 = path_wav + ".mp3"
 
+            if not any(ch.isalnum() for ch in text):
+                raise EpisodioError(f"Texto sin nada que leer en voz ({lang}): {text!r}")
+
             async def _go():
                 await edge_tts.Communicate(text, self.edge_voice[lang], rate=self.edge_rate[lang]).save(mp3)
-            asyncio.run(_go())
+            for intento in range(3):   # el servicio de Microsoft a veces responde sin audio
+                try:
+                    asyncio.run(_go())
+                    break
+                except edge_tts.exceptions.NoAudioReceived:
+                    if intento == 2:
+                        raise EpisodioError(
+                            f"edge-tts no devolvió audio para ({lang}, voz {self.edge_voice[lang]}, "
+                            f"velocidad {self.edge_rate[lang]}): {text!r}. Revisa el texto, la voz y la velocidad "
+                            "en config.json, o tu conexión a internet.")
+                    time.sleep(1.5 * (intento + 1))
             sp.run([ff, "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", str(SR),
                     "-sample_fmt", "s16", path_wav], check=True)
             os.remove(mp3)

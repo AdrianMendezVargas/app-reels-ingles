@@ -11,15 +11,16 @@ import os
 import pandas as pd
 import streamlit as st
 
-from config import load_config
+import ia
+import lote
+from config import load_config, save_config
 from renderer import EpisodioError, carpeta_final, check, nombre_archivo, render
 from renderer import estado
 from renderer.base import EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR, BUILD_DIR
 
 st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide")
 
-GANCHOS = ["pregunta de desafío", "error común", "afirmación fuerte", "frase cotidiana",
-           "antes y después", "corte de tiempo"]
+from plantillas import GANCHOS
 CTA_MODOS = {"write": "write: escribir una oración", "fill": "fill: completar el hueco",
              "error": "error: encontrar el error", "correct": "correct: corregir la oración fijada"}
 SEC_TIPOS = {"": "sin secundario", "save": "guardar", "follow": "seguir", "like": "like"}
@@ -137,7 +138,8 @@ with st.sidebar:
     with st.expander("Palabras ya usadas"):
         st.write(", ".join(sorted({p for e in usados["episodios"] for p in e["palabras"]})) or "ninguna")
 
-tab_form, tab_prev, tab_render = st.tabs(["1. Formulario", "2. Vista previa", "3. Render"])
+tab_form, tab_prev, tab_render, tab_ia, tab_lote = st.tabs(
+    ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote"])
 
 # ---------------------------------------------------------------------- formulario
 with tab_form:
@@ -264,3 +266,121 @@ with tab_render:
         cc[1].write("**Escenas**")
         cc[1].table(pd.DataFrame(u["escenas"], columns=["escena", "inicio (s)", "duración (s)"]))
         cc[1].caption("La voz no se puede escuchar desde aquí antes de entregar: revisa la pronunciación de cada palabra.")
+
+
+# ---------------------------------------------------------------------- IA
+def selector_ia(prefijo: str):
+    """Modelo y esfuerzo de la IA; devuelve (modelo, esfuerzo)."""
+    cfg_ia = cfg["ia"]
+    c = st.columns([2, 2, 1])
+    modelos = list(dict.fromkeys(cfg_ia["modelos"] + [cfg_ia["modelo"]]))
+    esfuerzos = list(dict.fromkeys(cfg_ia["esfuerzos"] + [cfg_ia["esfuerzo"]]))
+    modelo = c[0].selectbox("Modelo", modelos, index=modelos.index(cfg_ia["modelo"]), key=prefijo + "_modelo")
+    esfuerzo = c[1].selectbox("Esfuerzo", esfuerzos, index=esfuerzos.index(cfg_ia["esfuerzo"]), key=prefijo + "_esfuerzo")
+    c[2].write("")
+    if c[2].button("Guardar como defecto", key=prefijo + "_def"):
+        cfg["ia"]["modelo"], cfg["ia"]["esfuerzo"] = modelo, esfuerzo
+        save_config(cfg)
+        c[2].success("Guardado")
+    return modelo, esfuerzo
+
+
+def cargar_propuesta(prop: dict):
+    """Callback: corre antes de crear los widgets del formulario, así puede cambiar su estado."""
+    a_formulario(prop)
+    st.session_state.pop("check", None)
+    st.session_state.ia_pasada = True
+
+
+def abrir_de_lote(ep_l: dict):
+    a_formulario(ep_l)
+    st.session_state.pop("check", None)
+
+
+with tab_ia:
+    st.caption("La IA usa tu suscripción de Claude (`claude -p`), sin clave de API. Revisa la propuesta, pásala al "
+               "formulario y renderiza solo cuando la apruebes.")
+    modelo, esfuerzo = selector_ia("ia")
+    c = st.columns([3, 1, 2, 2])
+    tema = c[0].text_input("Tema", key="ia_tema", placeholder="viajes, trabajo, vida diaria, estudios…")
+    n_pal = c[1].selectbox("Palabras", [3, 4], key="ia_n")
+    gancho = c[2].selectbox("Gancho", ["(la IA elige)"] + GANCHOS, key="ia_gancho")
+    cta = c[3].selectbox("CTA", ["(la IA elige)"] + list(CTA_MODOS), key="ia_cta")
+    if st.button("Generar propuesta", type="primary", disabled=not tema.strip()):
+        with st.spinner(f"Pidiendo la propuesta a Claude ({modelo}, esfuerzo {esfuerzo})…"):
+            try:
+                st.session_state.ia_res = ia.proponer(
+                    tema.strip(), cfg, modelo=modelo, esfuerzo=esfuerzo, n_palabras=n_pal,
+                    gancho="" if gancho.startswith("(") else gancho, cta="" if cta.startswith("(") else cta)
+                st.session_state.ia_err = None
+            except ia.IAError as e:
+                st.session_state.ia_res, st.session_state.ia_err = None, str(e)
+    if st.session_state.get("ia_err"):
+        st.error(st.session_state.ia_err)
+    if st.session_state.get("ia_res"):
+        prop, probs = st.session_state.ia_res
+        for m in probs:
+            st.warning("Problema: " + m)
+        if not probs:
+            st.success("La propuesta pasa las validaciones. Revísala antes de usarla.")
+        st.json(prop, expanded=False)
+        c = st.columns(2)
+        c[0].button("Pasar al formulario", type="primary", on_click=cargar_propuesta, args=(prop,))
+        if st.session_state.pop("ia_pasada", False):
+            st.success("Cargada en el formulario: ve a la pestaña «1. Formulario».")
+        c[1].caption("Después ve a la pestaña «1. Formulario». «Generar propuesta» otra vez da otra versión.")
+
+# ---------------------------------------------------------------------- lote
+with tab_lote:
+    st.caption("Sube un CSV (una fila por palabra) o un JSON (lista de episodios). Se revisan todos antes de guardar.")
+    st.download_button("Plantilla CSV de ejemplo", lote.PLANTILLA_CSV.encode("utf-8-sig"), "plantilla_lote.csv", "text/csv")
+    archivo = st.file_uploader("Archivo del lote", type=["csv", "json"])
+    c = st.columns([1, 3])
+    con_ia = c[0].toggle("Completar con IA", help="Inventa el quiz y lo que falte; no cambia lo que ya trae el archivo.")
+    if con_ia:
+        modelo_l, esfuerzo_l = selector_ia("lote")
+    else:
+        modelo_l = esfuerzo_l = None
+    if archivo and st.button("Revisar lote", type="primary"):
+        try:
+            texto = archivo.getvalue().decode("utf-8-sig")
+            crudos = lote.leer_json(texto) if archivo.name.lower().endswith(".json") else lote.leer_csv(texto)
+            with st.spinner("Revisando…"):
+                st.session_state.lote = lote.revisar(crudos, cfg, completar_con_ia=con_ia, modelo=modelo_l, esfuerzo=esfuerzo_l)
+        except (ValueError, UnicodeDecodeError) as e:
+            st.error(f"No pude leer el archivo: {e}")
+        except ia.IAError as e:
+            st.error(str(e))
+    items = st.session_state.get("lote")
+    if items:
+        st.table(pd.DataFrame([{"nº": i.ep.get("number", ""), "origen": i.origen, "tema": i.ep.get("theme", ""),
+                                "palabras": ", ".join(w.get("word", "") for w in i.ep.get("words", [])),
+                                "estado": i.estado, "detalle": " | ".join(i.errores + i.avisos)} for i in items]))
+        validos = [i for i in items if not i.errores]
+        abrir = st.selectbox("Episodio a revisar", [""] + [f"{i.ep.get('number')} · {i.origen}" for i in items])
+        if abrir:
+            st.button("Abrir en el formulario", on_click=abrir_de_lote,
+                      args=(next(i.ep for i in items if f"{i.ep.get('number')} · {i.origen}" == abrir),))
+        st.divider()
+        c = st.columns(3)
+        musica_l = c[0].toggle("Música de fondo", value=bool(cfg["musica"].get("activa", True)), key="lote_musica")
+        tipo_l = c[1].radio("Tipo", ["Prueba", "Final"], horizontal=True, key="lote_tipo")
+        if c[2].button(f"Guardar y renderizar los {len(validos)} aprobados", type="primary", disabled=not validos):
+            lote.guardar(validos)
+            barra = st.progress(0.0)
+            caja = st.empty()
+            for k, it in enumerate(validos):
+                ep_l = dict(it.ep)
+                ep_l["out_name"] = nombre_archivo(ep_l)
+                destino = (os.path.join(carpeta_final(ep_l, cfg), ep_l["out_name"]) if tipo_l == "Final"
+                           else os.path.join(PREVIEW_DIR, ep_l["out_name"].replace(".mp4", "_prueba.mp4")))
+                caja.info(f"Renderizando {k + 1} de {len(validos)}: episodio {ep_l['number']}…")
+                try:
+                    render(ep_l, cfg, destino, musica=musica_l, final=(tipo_l == "Final"))
+                    st.success(f"Ep. {ep_l['number']}: {destino}")
+                except Exception as e:   # un episodio malo no detiene el resto
+                    st.error(f"Ep. {ep_l['number']} falló: {e}")
+                barra.progress((k + 1) / len(validos))
+            caja.empty()
+        elif validos:
+            c[2].caption("Los episodios con ERROR no se guardan ni se renderizan.")

@@ -143,6 +143,8 @@
   },
   "ia": {
     "comando": "claude -p",
-    "ignorar_api_key": true
+    "ignorar_api_key": true,
+    "modelo": "sonnet",
+    "esfuerzo": "medium"
   }
 }
