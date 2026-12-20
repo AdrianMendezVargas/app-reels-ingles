@@ -6,7 +6,7 @@ App local para mi PC, de un solo usuario, que genere reels verticales como la pr
 
 ## Decisiones
 - Python + Streamlit (se abre en el navegador), en la carpeta `app\`.
-- No modificar los videos existentes ni `_build\render_reel.py`.
+- No modificar los videos existentes. (Los scripts antiguos de `_build` se eliminaron; el formato aprobado vive en `app\renderer` y `app\ejemplos\ep12_v2.json`.)
 - IA: mi suscripción de Claude, llamando a Claude Code (`claude -p`). Sin clave de API
   (si existe `ANTHROPIC_API_KEY`, no usarla: se cobraría aparte).
 - **Todo lo posible debe ser configurable** desde la app y guardarse en un archivo de configuración.
