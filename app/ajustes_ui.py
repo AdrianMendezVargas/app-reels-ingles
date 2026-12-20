@@ -80,8 +80,8 @@ def _formulario(cfg: dict) -> dict:
             st.info(f"Idioma: {C.IDIOMAS[cod]['nombre']}. Se cambió la voz; revisa el nombre de la serie, el encabezado y los hashtags, "
                     "y usa un historial propio (abajo) para no mezclar sus palabras con las de inglés.")
         s["estado"] = st.text_input(
-            "Historial de palabras de esta serie (vacío = _build/estado.json, el de inglés)", s["estado"], key="cf_estado",
-            help="Otra materia o idioma usa su propio archivo, p. ej. _build/estado_frances.json. Los episodios y el audio "
+            "Historial de palabras de esta serie (vacío = estado.json, el de inglés)", s["estado"], key="cf_estado",
+            help="Otra materia o idioma usa su propio archivo, p. ej. estado_frances.json. Los episodios y el audio "
                  "de esa serie llevan su prefijo, así no se mezclan.")
         c = st.columns(3)
         s["materia"] = c[0].text_input("Materia", s["materia"], key=f"cf_materia_{cod}")

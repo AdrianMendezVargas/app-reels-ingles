@@ -93,7 +93,7 @@ def render(ep: dict, cfg: dict, out: str | None = None, *, musica: bool | None =
            final: bool = False, engine: str | None = None, log=print, progreso=None) -> dict:
     """Genera el MP4. final=True actualiza estado.json; si no, es una prueba.
 
-    out: ruta del MP4. Por defecto, prueba en _build/preview/ y final en la carpeta del día (calendario).
+    out: ruta del MP4. Por defecto, prueba en <contenido>/preview/ y final en la carpeta del día (calendario).
     progreso(frac) se llama durante la codificación (0..1).
     """
     import imageio_ffmpeg

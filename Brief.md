@@ -3,7 +3,7 @@
 ## Objetivo
 Videos de vocabulario en inglés para hispanohablantes. Cada video enseña 3 o 4 palabras (formato corto) y termina con un CTA que pide escribir una oración en comentarios usando una de esas palabras. Solo se generan archivos para revisión; no se publica nada.
 
-Pipeline, configuración y verificación técnica: `_build\README.md`.
+Pipeline, configuración y verificación técnica: `app\README.md` (el contenido generado vive en `contenido\`, fuera de git).
 
 ## Especificaciones (todos los videos)
 - Vertical 9:16 (1080x1920), 30 fps, MP4.
@@ -25,7 +25,7 @@ Definido aquí, pero el renderizador actual solo produce el formato corto. Estru
 
 ## Voz
 - Por defecto: edge-tts (Microsoft Edge). Requiere internet.
-- Kokoro solo si el usuario lo pide explícitamente (ver `_build\README.md`).
+- Kokoro solo si el usuario lo pide explícitamente (ver `app\README.md`).
 - Antes de publicar un audio: escucharlo completo y verificar cada palabra de la ficha. Si una suena mal, regenerar con ortografía fonética y dejar constancia en la respuesta final.
 - No usar Google AI Studio ni otros motores sin autorización.
 
@@ -83,7 +83,7 @@ Modos (`cta_mode`): `fill` (terminar frase con hueco y temporizador), `write` (e
 - Oraciones de ejemplo gramaticalmente correctas y naturales. Verificarlas antes de renderizar.
 - No usar contenido, logos ni personas reales de otros creadores sin autorización.
 - No afirmar datos que no se puedan verificar.
-- Variar temas entre videos. Temas usados y palabras ya empleadas: ver `_build\estado.json`.
+- Variar temas entre videos. Temas usados y palabras ya empleadas: ver `contenido\estado.json`.
 
 ## Ficha de entrada
 ```
@@ -105,7 +105,7 @@ Si la ficha no trae gancho o CTA, elegirlos según las reglas anteriores. Si no 
 3. Verificación: duración dentro de rango, palabras y oraciones revisadas, márgenes respetados, pronunciación verificada o marcada como no verificada.
 
 ## Publicación (plan, no publicar)
-- Ritmo: 3 reels por día. Los videos se organizan en carpetas por fecha de publicación en `C:\Users\User\Desktop\Videos\`, con 3 por carpeta y en orden de episodio. La primera carpeta es el día de inicio de la serie (24 de noviembre de 2026).
+- Ritmo: 3 reels por día. Los videos se organizan en carpetas por fecha de publicación en `C:\Users\User\Desktop\Videos\contenido\`, con 3 por carpeta y en orden de episodio. La primera carpeta es el día de inicio de la serie (24 de noviembre de 2026).
 - Hashtags base en todos los videos: #aprendeingles, #inglesfacil, #ingles, #aprendeinglés.
 - Hashtags por tema: viajes (#inglesparaviajar), trabajo (#inglesparatrabajo), vida diaria (#vocabularioeningles), estudios (#inglesparaestudiar). Serie: #inglesen30segundos.
 - Máximo 5 hashtags por publicación. Antes de publicar, revisar en TikTok qué hashtags se usan en videos parecidos, porque las tendencias cambian.

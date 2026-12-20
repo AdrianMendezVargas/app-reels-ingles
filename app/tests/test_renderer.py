@@ -12,7 +12,7 @@ from config import DEFAULTS  # noqa: E402
 from renderer import EpisodioError, check, nombre_archivo  # noqa: E402
 from renderer.escenas import construir, normalizar  # noqa: E402
 
-EP12 = os.path.join(os.path.dirname(APP), "_build", "episodes", "ep12_v2.json")
+EP12 = os.path.join(APP, "ejemplos", "ep12_v2.json")
 FUENTES_LINUX = ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
