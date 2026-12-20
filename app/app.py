@@ -1,0 +1,266 @@
+"""App de reels — fase 1: formulario, vista previa y render del quiz.
+
+Abrir (desde la carpeta app):  streamlit run app.py
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+
+import pandas as pd
+import streamlit as st
+
+from config import load_config
+from renderer import EpisodioError, carpeta_final, check, nombre_archivo, render
+from renderer import estado
+from renderer.base import EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR, BUILD_DIR
+
+st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide")
+
+GANCHOS = ["pregunta de desafío", "error común", "afirmación fuerte", "frase cotidiana",
+           "antes y después", "corte de tiempo"]
+CTA_MODOS = {"write": "write: escribir una oración", "fill": "fill: completar el hueco",
+             "error": "error: encontrar el error", "correct": "correct: corregir la oración fijada"}
+SEC_TIPOS = {"": "sin secundario", "save": "guardar", "follow": "seguir", "like": "like"}
+COLS = ["word", "pron", "trad", "ex", "sit", "emoji"]
+COL_NOMBRES = {"word": "palabra (inglés)", "pron": "pronunciación", "trad": "traducción",
+               "ex": "ejemplo (inglés)", "sit": "situación (arriba)", "emoji": "emoji"}
+
+cfg = load_config()
+
+
+# ---------------------------------------------------------------------- episodios
+def episodios_disponibles() -> dict[str, str]:
+    """Episodios con formato quiz: los de la app y los *_v2.json de _build."""
+    rutas = sorted(glob.glob(os.path.join(EPISODIOS_DIR, "*.json")))
+    rutas += sorted(glob.glob(os.path.join(BUILD_DIR, "episodes", "*_v2.json")))
+    return {os.path.relpath(p, ROOT_DIR): p for p in rutas}
+
+
+def vacio() -> dict:
+    return {
+        "number": estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS), "theme": "", "gancho_tipo": GANCHOS[0],
+        "hook_word": "", "hook_emoji": "🤔", "hook_pieces": [["es", "¿Qué significa"], ["en", ""]],
+        "quiz": {"question": "", "options": ["", "", ""], "answer": 0},
+        "words": [{c: "" for c in COLS} for _ in range(3)],
+        "cta_mode": "write", "cta_instruction_es": "Escribe en los comentarios una oración con una de estas palabras:",
+        "cta_screen_sentence": "", "cta_screen_hint": "", "cta_sentence_en": "",
+        "cta_footer": "", "cta_reward": "", "cta_secondary": None,
+    }
+
+
+def a_formulario(ep: dict):
+    """Pone un episodio en los campos del formulario."""
+    ss = st.session_state
+    base = vacio()
+    base.update(ep)
+    ep = base
+    ss.f_number = str(ep["number"])
+    ss.f_theme = ep.get("theme", "")
+    ss.f_gancho_tipo = ep.get("gancho_tipo") if ep.get("gancho_tipo") in GANCHOS else GANCHOS[0]
+    ss.f_hook_word = ep.get("hook_word", "")
+    ss.f_hook_emoji = ep.get("hook_emoji", "🤔")
+    ss.f_hook_pieces = pd.DataFrame([{"idioma": l, "texto": t} for l, t in ep["hook_pieces"]])
+    q = ep["quiz"]
+    ss.f_question = q.get("question", "")
+    for k in range(3):
+        ss[f"f_opt{k}"] = (q.get("options", ["", "", ""]) + ["", "", ""])[k]
+    ss.f_answer = int(q.get("answer", 0))
+    ss.f_words = pd.DataFrame([{c: w.get(c, "") for c in COLS} for w in ep["words"]])
+    ss.f_cta_mode = ep.get("cta_mode", "write")
+    for k in ("cta_instruction_es", "cta_screen_sentence", "cta_screen_hint", "cta_footer", "cta_reward",
+              "cta_title", "cta_line_a", "cta_line_b"):
+        ss["f_" + k] = ep.get(k, "") or ""
+    sec = ep.get("cta_secondary") or {}
+    ss.f_sec_type = sec.get("type", "")
+    ss.f_sec_text = sec.get("text", "")
+    ss.f_sec_voice = sec.get("voice", "")
+    ss.editor_v = ss.get("editor_v", 0) + 1   # fuerza a los data_editor a tomar los datos nuevos
+
+
+def desde_formulario() -> dict:
+    ss = st.session_state
+    pieces = [[str(r["idioma"]).strip(), str(r["texto"]).strip()]
+              for _, r in ss.f_hook_pieces_val.iterrows() if str(r["texto"] or "").strip()]
+    words = []
+    for _, r in ss.f_words_val.iterrows():
+        w = {c: ("" if pd.isna(r.get(c)) else str(r.get(c)).strip()) for c in COLS}
+        if any(w.values()):
+            words.append(w)
+    ep = {
+        "number": ss.f_number.strip().zfill(2), "theme": ss.f_theme.strip(),
+        "gancho_tipo": ss.f_gancho_tipo, "hook_word": ss.f_hook_word.strip(),
+        "hook_emoji": ss.f_hook_emoji.strip() or "🤔", "hook_pieces": pieces,
+        "quiz": {"question": ss.f_question.strip(), "options": [ss[f"f_opt{k}"].strip() for k in range(3)],
+                 "answer": int(ss.f_answer)},
+        "words": words, "cta_mode": ss.f_cta_mode,
+        "cta_instruction_es": ss.f_cta_instruction_es.strip(),
+        "cta_footer": ss.f_cta_footer.strip() or " · ".join(w["word"] for w in words),
+        "cta_reward": ss.f_cta_reward.strip(),
+        "cta_screen_sentence": ss.get("f_cta_screen_sentence", "").strip() if ss.f_cta_mode in ("fill", "error") else "",
+        "cta_screen_hint": ss.get("f_cta_screen_hint", "").strip() if ss.f_cta_mode in ("fill", "error") else "",
+        "cta_sentence_en": "",
+    }
+    for k in ("cta_title", "cta_line_a", "cta_line_b"):
+        if ss.get("f_" + k, "").strip():
+            ep[k] = ss["f_" + k].strip()
+    if ss.f_sec_type:
+        sec = {"type": ss.f_sec_type, "text": ss.get("f_sec_text", "").strip()}
+        if ss.get("f_sec_voice", "").strip():
+            sec["voice"] = ss.f_sec_voice.strip()
+        ep["cta_secondary"] = sec
+    if words:
+        ep["out_name"] = nombre_archivo(ep)
+    return ep
+
+
+if "f_number" not in st.session_state:
+    a_formulario(vacio())
+
+# ---------------------------------------------------------------------- barra lateral
+with st.sidebar:
+    st.header(cfg["serie"]["nombre"])
+    disp = episodios_disponibles()
+    sel = st.selectbox("Abrir episodio", ["(nuevo)"] + list(disp))
+    c1, c2 = st.columns(2)
+    if c1.button("Abrir", use_container_width=True):
+        if sel == "(nuevo)":
+            a_formulario(vacio())
+        else:
+            with open(disp[sel], encoding="utf-8") as f:
+                a_formulario(json.load(f))
+        st.session_state.pop("check", None)
+        st.rerun()
+    st.caption(f"Siguiente número libre (estado.json y JSON de episodios): **{estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS)}**")
+    usados = estado.cargar()
+    with st.expander("Palabras ya usadas"):
+        st.write(", ".join(sorted({p for e in usados["episodios"] for p in e["palabras"]})) or "ninguna")
+
+tab_form, tab_prev, tab_render = st.tabs(["1. Formulario", "2. Vista previa", "3. Render"])
+
+# ---------------------------------------------------------------------- formulario
+with tab_form:
+    v = st.session_state.editor_v
+    c = st.columns([1, 2, 2])
+    c[0].text_input("Número", key="f_number")
+    c[1].text_input("Tema", key="f_theme", placeholder="viajes, trabajo, vida diaria, estudios…")
+    c[2].selectbox("Tipo de gancho", GANCHOS, key="f_gancho_tipo")
+
+    st.subheader("Gancho (quiz)")
+    c = st.columns([3, 1])
+    c[0].text_input("Palabra grande del gancho", key="f_hook_word", help="Visible desde el primer fotograma.")
+    c[1].text_input("Emoji", key="f_hook_emoji")
+    st.text_input("Pregunta del quiz (arriba)", key="f_question")
+    c = st.columns(3)
+    for k in range(3):
+        c[k].text_input(f"Opción {'ABC'[k]}", key=f"f_opt{k}")
+    st.radio("Respuesta correcta", [0, 1, 2], format_func=lambda k: "ABC"[k], key="f_answer", horizontal=True)
+    st.caption("Voz del gancho: cada idioma en su propia pieza (nunca inglés dentro de una pieza en español). "
+               f"Después se agrega una pausa de {cfg['duraciones']['pausa_quiz']} s con cuenta regresiva.")
+    st.session_state.f_hook_pieces_val = st.data_editor(
+        st.session_state.f_hook_pieces, key=f"ed_hook_{v}", num_rows="dynamic", use_container_width=True,
+        column_config={"idioma": st.column_config.SelectboxColumn("idioma", options=["es", "en"], required=True),
+                       "texto": st.column_config.TextColumn("texto")})
+
+    st.subheader("Palabras (3 o 4)")
+    st.session_state.f_words_val = st.data_editor(
+        st.session_state.f_words, key=f"ed_words_{v}", num_rows="dynamic", use_container_width=True,
+        column_config={c_: st.column_config.TextColumn(COL_NOMBRES[c_]) for c_ in COLS})
+    st.caption("La primera palabra revela la respuesta del quiz: “¡Era la B! <traducción>”.")
+
+    st.subheader("CTA")
+    st.selectbox("Modo", list(CTA_MODOS), format_func=CTA_MODOS.get, key="f_cta_mode")
+    st.text_input("Instrucción hablada (español)", key="f_cta_instruction_es")
+    mode = st.session_state.f_cta_mode
+    if mode in ("fill", "error"):
+        st.text_input("Oración en pantalla (inglés)" + (" con ___ en el hueco" if mode == "fill" else " con un error"),
+                      key="f_cta_screen_sentence")
+        st.text_input("Pista bajo la oración", key="f_cta_screen_hint")
+    c = st.columns(2)
+    c[0].text_input("Pie (vacío = las palabras separadas por ·)", key="f_cta_footer")
+    c[1].text_input("Recompensa", key="f_cta_reward", placeholder="Fijo la mejor corrección")
+    with st.expander("Textos opcionales de la tarjeta"):
+        st.text_input("Título", key="f_cta_title")
+        if mode in ("write", "correct"):
+            st.text_input("Línea A", key="f_cta_line_a")
+            st.text_input("Línea B", key="f_cta_line_b")
+    c = st.columns([1, 2, 2])
+    c[0].selectbox("Secundario", list(SEC_TIPOS), format_func=SEC_TIPOS.get, key="f_sec_type")
+    c[1].text_input("Texto de la pastilla", key="f_sec_text", disabled=not st.session_state.f_sec_type)
+    c[2].text_input("Frase hablada (opcional)", key="f_sec_voice", disabled=not st.session_state.f_sec_type)
+
+    ep = desde_formulario()
+    st.divider()
+    c = st.columns([1, 3])
+    if c[0].button("Guardar episodio", type="primary"):
+        os.makedirs(EPISODIOS_DIR, exist_ok=True)
+        ruta = os.path.join(EPISODIOS_DIR, f"ep{ep['number']}.json")
+        with open(ruta, "w", encoding="utf-8") as f:
+            json.dump(ep, f, ensure_ascii=False, indent=2)
+        c[1].success(f"Guardado en {os.path.relpath(ruta, ROOT_DIR)}")
+    with st.expander("JSON del episodio"):
+        st.json(ep)
+
+# ---------------------------------------------------------------------- vista previa
+with tab_prev:
+    st.caption("Equivale a --check: valida contra estado.json y revisa que ningún texto se corte ni se encime. "
+               "Muestra el estado final de cada escena, sin audio.")
+    if st.button("Revisar y ver escenas", type="primary"):
+        st.session_state.check = check(ep, cfg, frames=True)
+    r = st.session_state.get("check")
+    if r:
+        for m in r.errores:
+            st.error(m)
+        for m in r.layout:
+            st.error("Layout: " + m)
+        for m in r.avisos:
+            st.warning(m)
+        if r.ok:
+            st.success("Todo en orden: se puede renderizar.")
+        if r.frames:
+            cols = st.columns(len(r.frames))
+            for col, (lab, img) in zip(cols, r.frames):
+                col.image(img.resize((360, 640)), caption=lab, use_container_width=True)
+
+# ---------------------------------------------------------------------- render
+with tab_render:
+    c = st.columns(3)
+    musica = c[0].toggle("Música de fondo", value=bool(cfg["musica"].get("activa", True)),
+                         help="Apágala si lo vas a publicar con música de TikTok.")
+    tipo = c[1].radio("Tipo", ["Prueba", "Final"], horizontal=True,
+                      help="Prueba: _build\\preview, no toca estado.json. Final: carpeta del día y actualiza estado.json.")
+    if ep.get("words"):
+        if tipo == "Final":
+            destino = os.path.join(carpeta_final(ep, cfg), ep["out_name"])
+        else:
+            destino = os.path.join(PREVIEW_DIR, ep["out_name"].replace(".mp4", "_prueba.mp4"))
+        st.write(f"Destino: `{destino}`")
+        if os.path.exists(destino):
+            st.warning("Ya existe un archivo con ese nombre: se reemplazará.")
+        if c[2].button("Renderizar", type="primary"):
+            barra = st.progress(0.0, text="Generando voz y mezcla…")
+            lineas: list[str] = []
+            caja = st.empty()
+
+            def log(m):
+                lineas.append(m)
+                caja.code("\n".join(lineas[-12:]))
+            try:
+                out = render(ep, cfg, destino, musica=musica, final=(tipo == "Final"), log=log,
+                             progreso=lambda f: barra.progress(f, text=f"Codificando video… {f:.0%}"))
+                st.session_state.ultimo = out
+                st.success(f"Listo: {out['out']} ({out['total']:.1f} s, gancho {out['gancho_voz']:.2f} s de voz)")
+            except EpisodioError as e:
+                st.error("No se renderiza:\n\n" + str(e))
+            except Exception as e:   # red, ffmpeg, voz
+                st.exception(e)
+    else:
+        st.info("Primero llena las palabras en el formulario.")
+    u = st.session_state.get("ultimo")
+    if u and os.path.exists(u["out"]):
+        cc = st.columns([1, 2])
+        cc[0].video(u["out"])
+        cc[1].write("**Escenas**")
+        cc[1].table(pd.DataFrame(u["escenas"], columns=["escena", "inicio (s)", "duración (s)"]))
+        cc[1].caption("La voz no se puede escuchar desde aquí antes de entregar: revisa la pronunciación de cada palabra.")

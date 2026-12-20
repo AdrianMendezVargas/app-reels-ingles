@@ -1,0 +1,6 @@
+streamlit>=1.36
+pandas
+numpy
+pillow>=10
+imageio-ffmpeg
+edge-tts

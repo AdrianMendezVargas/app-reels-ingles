@@ -1,0 +1,87 @@
+"""Del JSON del episodio a la lista de escenas (formato quiz, el aprobado en ep12_v2).
+
+Cada escena tiene kind (hook | word | cta), una duración mínima y las piezas de voz
+(idioma, texto). Una pieza ("pause", "1.5") es un silencio de esa duración.
+"""
+from __future__ import annotations
+
+from .base import EpisodioError
+
+CTA_MODES = ("fill", "write", "error", "correct")
+SEC_TYPES = ("save", "follow", "like")
+
+
+def normalizar(ep: dict) -> dict:
+    """Copia del episodio con hook_pieces como tuplas y comprobaciones de campos."""
+    ep = dict(ep)
+    faltan = [k for k in ("number", "hook_word", "hook_pieces", "words", "quiz",
+                          "cta_instruction_es", "cta_footer", "cta_reward") if not ep.get(k)]
+    if faltan:
+        raise EpisodioError("faltan campos: " + ", ".join(faltan))
+    ep["number"] = str(ep["number"])
+    ep["hook_pieces"] = [tuple(p) for p in ep["hook_pieces"]]
+    for lang, _ in ep["hook_pieces"]:
+        if lang not in ("en", "es"):
+            raise EpisodioError(f"idioma de pieza desconocido en el gancho: {lang}")
+    for i, w in enumerate(ep["words"], 1):
+        falta = [k for k in ("word", "pron", "trad", "ex", "sit", "emoji") if not str(w.get(k, "")).strip()]
+        if falta:
+            raise EpisodioError(f"palabra {i}: faltan {', '.join(falta)}")
+    q = ep["quiz"]
+    if len(q.get("options", [])) != 3 or not q.get("question"):
+        raise EpisodioError("el quiz necesita una pregunta y 3 opciones")
+    if q.get("answer") not in (0, 1, 2):
+        raise EpisodioError("quiz.answer debe ser 0, 1 o 2")
+    mode = ep.setdefault("cta_mode", "fill")
+    if mode not in CTA_MODES:
+        raise EpisodioError(f"cta_mode desconocido: {mode}")
+    if mode in ("fill", "error"):
+        for k in ("cta_screen_sentence", "cta_screen_hint"):
+            if not ep.get(k):
+                raise EpisodioError(f"el modo {mode} necesita {k}")
+    if mode == "fill" and "___" not in ep["cta_screen_sentence"]:
+        raise EpisodioError("cta_screen_sentence debe tener ___ en el lugar del hueco")
+    sec = ep.get("cta_secondary")
+    if sec:
+        if sec.get("type") not in SEC_TYPES:
+            raise EpisodioError("cta_secondary.type debe ser save, follow o like")
+        if not sec.get("text"):
+            raise EpisodioError("cta_secondary necesita text")
+    else:
+        ep["cta_secondary"] = None
+    ep.setdefault("hook_emoji", "🤔")
+    return ep
+
+
+def construir(ep: dict, cfg: dict) -> list[dict]:
+    d = cfg["duraciones"]
+    scenes = [dict(kind="hook", min=d["gancho"],
+                   pieces=list(ep["hook_pieces"]) + [("pause", str(d["pausa_quiz"]))])]
+    for i, w in enumerate(ep["words"]):
+        scenes.append(dict(kind="word", idx=i, min=d["palabra"],
+                           pieces=[("en", w["word"]), ("es", f"Significa {w['trad']}."), ("en", w["ex"])]))
+    mode = ep["cta_mode"]
+    pausa = str(d["pausa_cta"])
+    voz = [("es", ep["cta_instruction_es"])]
+    if mode == "fill":
+        # La voz lee la oración SIN la palabra del hueco: la respuesta solo aparece en pantalla.
+        pre, _, post = ep["cta_screen_sentence"].partition("___")
+        if pre.strip():
+            voz.append(("en", pre.strip()))
+        voz.append(("pause", pausa))
+        if post.strip():
+            voz.append(("en", post.strip()))
+    elif mode == "error":
+        voz.append(("en", ep["cta_screen_sentence"]))
+        voz.append(("pause", pausa))
+    sec_idx = None
+    sec = ep.get("cta_secondary")
+    if sec and sec.get("voice"):
+        voz.append(("es", sec["voice"]))
+        sec_idx = len(voz) - 1
+    scenes.append(dict(kind="cta", min=d["cta"], pieces=voz, sec_idx=sec_idx))
+    return scenes
+
+
+def etiqueta(s: dict) -> str:
+    return s["kind"] if s["kind"] != "word" else f"palabra {s['idx'] + 1}"
