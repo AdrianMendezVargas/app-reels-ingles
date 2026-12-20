@@ -1,0 +1,148 @@
+{
+  "serie": {
+    "nombre": "Inglés en 30 segundos",
+    "encabezado": "INGLÉS EN 30 SEGUNDOS · #{numero}",
+    "hashtags": [
+      "#aprendeingles",
+      "#inglesfacil",
+      "#english",
+      "#ingles"
+    ],
+    "materia": "inglés",
+    "idioma_objetivo": "en",
+    "idioma_base": "es"
+  },
+  "calendario": {
+    "videos_por_dia": 3,
+    "fecha_inicio": "",
+    "dias_semana": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "formato_carpeta": "%Y-%m-%d",
+    "continuar_desde_existentes": true,
+    "completar_ultimo_dia": true,
+    "orden_episodios": "numero"
+  },
+  "voz": {
+    "motor": "edge",
+    "voces": {
+      "en": "en-US-ChristopherNeural",
+      "es": "es-MX-JorgeNeural"
+    },
+    "velocidad": {
+      "en": "+0%",
+      "es": "+10%"
+    },
+    "kokoro": {
+      "voces": {
+        "en": "am_fenrir",
+        "es": "em_alex"
+      },
+      "velocidad": 0.9,
+      "url": "http://127.0.0.1:7860/"
+    }
+  },
+  "musica": {
+    "activa": true,
+    "volumen": 1.0,
+    "bpm": 107
+  },
+  "estilo": {
+    "fondo": [
+      31,
+      41,
+      55
+    ],
+    "texto": [
+      31,
+      41,
+      55
+    ],
+    "acento": [
+      255,
+      107,
+      53
+    ],
+    "gris": [
+      107,
+      114,
+      128
+    ],
+    "tarjeta": [
+      255,
+      255,
+      255
+    ],
+    "amarillo": [
+      255,
+      221,
+      0
+    ],
+    "verde": [
+      22,
+      163,
+      74
+    ],
+    "blanco": [
+      255,
+      255,
+      255
+    ],
+    "colores_escena": [
+      [
+        255,
+        107,
+        53
+      ],
+      [
+        91,
+        63,
+        211
+      ],
+      [
+        0,
+        128,
+        115
+      ],
+      [
+        200,
+        40,
+        90
+      ]
+    ],
+    "fuente": "C:/Windows/Fonts/arialbd.ttf",
+    "zona_segura": {
+      "x_min": 110,
+      "x_max": 970,
+      "y_max": 1280
+    }
+  },
+  "duraciones": {
+    "gancho": 2.6,
+    "pausa_quiz": 1.5,
+    "palabra": 4.5,
+    "cta": 5.0,
+    "gap": 0.1,
+    "cola": 0.25,
+    "pausa_cta": 2.5,
+    "promesa": 2.0,
+    "total_objetivo": [
+      27,
+      30
+    ],
+    "largo_objetivo": [
+      65,
+      90
+    ]
+  },
+  "ia": {
+    "comando": "claude -p",
+    "ignorar_api_key": true
+  }
+}
