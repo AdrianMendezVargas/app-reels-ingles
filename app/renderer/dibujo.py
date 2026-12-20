@@ -295,6 +295,10 @@ class Lienzo:
         f = font(self.fb, 44)
         txt = self.sec["text"]
         tw = d.textlength(txt, font=f)
+        # Un texto largo reduce la letra (hasta 30) para que la pastilla quepa en la zona segura.
+        while tw + 40 + 28 + 60 > st.x_max - st.x_min and f.size > 30:
+            f = font(self.fb, f.size - 2)
+            tw = d.textlength(txt, font=f)
         w, h = tw + 40 + 28 + 60, 96
         if fit and y + h > st.y_max:
             return False
