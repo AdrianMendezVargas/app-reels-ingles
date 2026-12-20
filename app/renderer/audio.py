@@ -95,7 +95,8 @@ def _leer_wav(path):
 
 
 def audio_dir(numero: str, engine: str) -> str:
-    return os.path.join(BUILD_DIR, f"audio_ep{numero}_app_{engine}")
+    from . import estado
+    return os.path.join(BUILD_DIR, f"audio_{estado.prefijo()}ep{numero}_app_{engine}")
 
 
 def generar_clips(scenes, voz: Voz, numero: str, ff, log=print) -> dict:
@@ -200,19 +201,28 @@ def mezclar(scenes, clips, total, cfg, musica: bool, log=print) -> np.ndarray:
     for s in scenes:
         for (lang, text), ps in zip(s["pieces"], s["piece_starts"]):
             add(s["start"] + ps, clips[(lang, text)])
-        # silbido de transición
+        # sonido de transición: silbido, soplido grave o barrido ascendente (rota igual que el efecto visual)
+        tipo = s.get("wipe", 0)
         m = int(0.32 * SR)
-        noise = np.convolve(rng.standard_normal(m).astype(np.float32), np.ones(10, dtype=np.float32) / 10, mode="same")
         env = np.sin(np.linspace(0, np.pi, m)) ** 2
-        add(s["start"], 0.12 * noise * env / (np.abs(noise).max() + 1e-6))
+        if tipo == 1:
+            noise = np.convolve(rng.standard_normal(m).astype(np.float32), np.ones(40, dtype=np.float32) / 40, mode="same")
+            add(s["start"], 0.22 * noise * env / (np.abs(noise).max() + 1e-6))
+        elif tipo == 2:
+            tc = np.arange(m) / SR
+            add(s["start"], (0.10 * np.sin(2 * np.pi * (400 * tc + 1500 * tc ** 2)) * env).astype(np.float32))
+        else:
+            noise = np.convolve(rng.standard_normal(m).astype(np.float32), np.ones(10, dtype=np.float32) / 10, mode="same")
+            add(s["start"], 0.12 * noise * env / (np.abs(noise).max() + 1e-6))
 
     tt = np.arange(int(0.4 * SR)) / SR
     add(0.0, (0.30 * np.sin(2 * np.pi * (140 * np.exp(-6 * tt) + 40) * tt) * np.exp(-9 * tt)).astype(np.float32))
     for s in scenes:
-        if s["kind"] == "word":
-            add(s["start"] + s["piece_starts"][1] + 0.5, _tone(1320, 0.25, 0.10))   # ding: traducción
-            add(s["start"] + s["piece_starts"][2], _tone(880, 0.18, 0.07, 20.0))    # tick: ejemplo
-        if s["kind"] in ("cta", "hook"):
+        if s["kind"] in ("word", "word_l"):
+            r, e = s.get("reveal_idx", 1), s.get("ex_idx", 2)
+            add(s["start"] + s["piece_starts"][r] + 0.5, _tone(1320, 0.25, 0.10))   # ding: traducción
+            add(s["start"] + s["piece_starts"][e], _tone(880, 0.18, 0.07, 20.0))    # tick: ejemplo
+        if s["kind"] in ("cta", "hook", "word_l", "reto"):
             for k, (lg, tx) in enumerate(s["pieces"]):
                 if lg == "pause":
                     pd = float(tx)
@@ -240,9 +250,9 @@ def mezclar(scenes, clips, total, cfg, musica: bool, log=print) -> np.ndarray:
         pd = float(scenes[0]["pieces"][-1][1])
         tt = np.arange(int(pd * SR)) / SR
         add(scenes[0]["piece_starts"][-1], (0.05 * np.sin(2 * np.pi * (300 * tt + 200 * tt ** 2)) * (tt / pd) ** 2).astype(np.float32))
-        w1 = scenes[1]
+        w1 = next(sc for sc in scenes if sc["kind"] in ("word", "word_l"))
         for f in (523.25, 659.25, 783.99):
-            add(w1["start"] + w1["piece_starts"][1] + 0.5, _tone(f, 0.7, 0.07, 5.0))
+            add(w1["start"] + w1["piece_starts"][w1.get("reveal_idx", 1)] + 0.5, _tone(f, 0.7, 0.07, 5.0))
         log(f"música: {20 * np.log10(np.sqrt(np.mean((mus * env) ** 2)) / voz_rms):.1f} dB respecto a la voz")
     log(f"pico de la mezcla antes de recortar: {np.abs(audio).max():.2f}")
     return np.clip(audio, -1, 1)

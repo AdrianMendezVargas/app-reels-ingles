@@ -104,6 +104,48 @@ def resumen_por_dia(plan: list[dict]) -> dict[_dt.date, list]:
     return out
 
 
+def episodios_pendientes(carpeta: str | None = None, estado_path: str | None = None) -> list[dict]:
+    """Episodios guardados en app/episodios que todavía no están en estado.json (no se han renderizado como final)."""
+    import glob
+    import json
+    from renderer import estado as _estado
+    from renderer.base import EPISODIOS_DIR
+    hechos = {e["numero"] for e in (_estado.cargar(estado_path) if estado_path else _estado.cargar())["episodios"]}
+    out = []
+    for p in sorted(glob.glob(os.path.join(carpeta or EPISODIOS_DIR, _estado.prefijo() + "ep*.json"))):
+        try:
+            with open(p, encoding="utf-8") as f:
+                ep = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(ep, dict) and str(ep.get("number", "")).zfill(2) not in hechos and ep.get("words"):
+            ep["_archivo"] = p
+            out.append(ep)
+    return out
+
+
+def descripcion(ep: dict, cfg: dict) -> str:
+    """Texto para publicar: título del episodio + hashtags de la serie."""
+    palabras = ", ".join(w["word"] for w in ep.get("words", []))
+    return f"{cfg['serie']['nombre']} #{ep.get('number', '')}: {palabras}\n" + " ".join(cfg["serie"]["hashtags"])
+
+
+def a_csv(plan: list[dict], cfg: dict) -> str:
+    """El calendario como CSV (fecha, orden del día, episodio, archivo, descripción) para abrir en Excel."""
+    import csv
+    import io
+    from renderer import nombre_archivo
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["fecha", "orden_dia", "episodio", "carpeta", "archivo", "descripcion"])
+    for p in plan:
+        ep = p["episodio"]
+        archivo = ep.get("out_name") or (nombre_archivo(ep) if ep.get("words") else "")
+        w.writerow([p["fecha"].isoformat(), p["orden_dia"], ep.get("number", ep.get("numero", "")),
+                    p["carpeta"], archivo, descripcion(ep, cfg) if ep.get("words") else ""])
+    return buf.getvalue()
+
+
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 9
     cfg = load_config()

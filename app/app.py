@@ -11,6 +11,7 @@ import os
 import pandas as pd
 import streamlit as st
 
+import ajustes_ui
 import ia
 import lote
 from config import load_config, save_config
@@ -20,7 +21,7 @@ from renderer.base import EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR, BUILD_DIR
 
 st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide")
 
-from plantillas import GANCHOS
+from plantillas import GANCHOS, PLANTILLAS, disponibles
 CTA_MODOS = {"write": "write: escribir una oración", "fill": "fill: completar el hueco",
              "error": "error: encontrar el error", "correct": "correct: corregir la oración fijada"}
 SEC_TIPOS = {"": "sin secundario", "save": "guardar", "follow": "seguir", "like": "like"}
@@ -29,6 +30,7 @@ COL_NOMBRES = {"word": "palabra (inglés)", "pron": "pronunciación", "trad": "t
                "ex": "ejemplo (inglés)", "sit": "situación (arriba)", "emoji": "emoji"}
 
 cfg = load_config()
+estado.configurar(cfg)
 
 
 # ---------------------------------------------------------------------- episodios
@@ -41,6 +43,9 @@ def episodios_disponibles() -> dict[str, str]:
 
 def vacio() -> dict:
     return {
+        "formato": "corto", "reto": {"sentence": "", "answer": ""}, "promise_title": "", "promise_sub": "",
+        "plantilla": "quiz", "hook_title": "", "error": {"wrong": "", "right": ""},
+        "vf": {"statement": "", "answer": False}, "emojis": {"icons": [], "pista": ""},
         "number": estado.siguiente_numero(carpetas=estado.CARPETAS_EPISODIOS), "theme": "", "gancho_tipo": GANCHOS[0],
         "hook_word": "", "hook_emoji": "🤔", "hook_pieces": [["es", "¿Qué significa"], ["en", ""]],
         "quiz": {"question": "", "options": ["", "", ""], "answer": 0},
@@ -58,6 +63,19 @@ def a_formulario(ep: dict):
     base.update(ep)
     ep = base
     ss.f_number = str(ep["number"])
+    ss.f_formato = ep.get("formato") if ep.get("formato") in ("corto", "largo") else "corto"
+    ss.f_reto_sentence = (ep.get("reto") or {}).get("sentence", "")
+    ss.f_reto_answer = (ep.get("reto") or {}).get("answer", "")
+    ss.f_promise_title = ep.get("promise_title", "") or ""
+    ss.f_promise_sub = ep.get("promise_sub", "") or ""
+    ss.f_plantilla = ep.get("plantilla") if ep.get("plantilla") in PLANTILLAS else "quiz"
+    ss.f_hook_title = ep.get("hook_title", "") if ss.f_plantilla != "quiz" else ""
+    ss.f_err_wrong = (ep.get("error") or {}).get("wrong", "")
+    ss.f_err_right = (ep.get("error") or {}).get("right", "")
+    ss.f_vf_statement = (ep.get("vf") or {}).get("statement", "")
+    ss.f_vf_answer = bool((ep.get("vf") or {}).get("answer", False))
+    ss.f_emo_icons = " ".join((ep.get("emojis") or {}).get("icons", []))
+    ss.f_emo_pista = (ep.get("emojis") or {}).get("pista", "")
     ss.f_theme = ep.get("theme", "")
     ss.f_gancho_tipo = ep.get("gancho_tipo") if ep.get("gancho_tipo") in GANCHOS else GANCHOS[0]
     ss.f_hook_word = ep.get("hook_word", "")
@@ -93,8 +111,6 @@ def desde_formulario() -> dict:
         "number": ss.f_number.strip().zfill(2), "theme": ss.f_theme.strip(),
         "gancho_tipo": ss.f_gancho_tipo, "hook_word": ss.f_hook_word.strip(),
         "hook_emoji": ss.f_hook_emoji.strip() or "🤔", "hook_pieces": pieces,
-        "quiz": {"question": ss.f_question.strip(), "options": [ss[f"f_opt{k}"].strip() for k in range(3)],
-                 "answer": int(ss.f_answer)},
         "words": words, "cta_mode": ss.f_cta_mode,
         "cta_instruction_es": ss.f_cta_instruction_es.strip(),
         "cta_footer": ss.f_cta_footer.strip() or " · ".join(w["word"] for w in words),
@@ -103,6 +119,25 @@ def desde_formulario() -> dict:
         "cta_screen_hint": ss.get("f_cta_screen_hint", "").strip() if ss.f_cta_mode in ("fill", "error") else "",
         "cta_sentence_en": "",
     }
+    ep["plantilla"] = ss.f_plantilla
+    ep["formato"] = ss.f_formato
+    if ss.f_formato == "largo":
+        ep["reto"] = {"sentence": ss.f_reto_sentence.strip(), "answer": ss.f_reto_answer.strip()}
+        for k in ("promise_title", "promise_sub"):
+            if ss.get("f_" + k, "").strip():
+                ep[k] = ss["f_" + k].strip()
+    if ss.f_plantilla == "quiz":
+        ep["quiz"] = {"question": ss.f_question.strip(), "options": [ss[f"f_opt{k}"].strip() for k in range(3)],
+                      "answer": int(ss.f_answer)}
+    else:
+        if ss.f_hook_title.strip():
+            ep["hook_title"] = ss.f_hook_title.strip()
+        if ss.f_plantilla == "error_comun":
+            ep["error"] = {"wrong": ss.f_err_wrong.strip(), "right": ss.f_err_right.strip()}
+        elif ss.f_plantilla == "verdadero_falso":
+            ep["vf"] = {"statement": ss.f_vf_statement.strip(), "answer": bool(ss.f_vf_answer)}
+        else:
+            ep["emojis"] = {"icons": ss.f_emo_icons.split(), "pista": ss.f_emo_pista.strip()}
     for k in ("cta_title", "cta_line_a", "cta_line_b"):
         if ss.get("f_" + k, "").strip():
             ep[k] = ss["f_" + k].strip()
@@ -138,8 +173,9 @@ with st.sidebar:
     with st.expander("Palabras ya usadas"):
         st.write(", ".join(sorted({p for e in usados["episodios"] for p in e["palabras"]})) or "ninguna")
 
-tab_form, tab_prev, tab_render, tab_ia, tab_lote = st.tabs(
-    ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote"])
+tab_form, tab_prev, tab_render, tab_ia, tab_lote, tab_cal, tab_cfg = st.tabs(
+    ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote", "6. Calendario",
+     "7. Configuración"])
 
 # ---------------------------------------------------------------------- formulario
 with tab_form:
@@ -149,15 +185,35 @@ with tab_form:
     c[1].text_input("Tema", key="f_theme", placeholder="viajes, trabajo, vida diaria, estudios…")
     c[2].selectbox("Tipo de gancho", GANCHOS, key="f_gancho_tipo")
 
-    st.subheader("Gancho (quiz)")
+    st.radio("Formato", ["corto", "largo"], key="f_formato", horizontal=True,
+             format_func={"corto": "Corto (3 o 4 palabras, 27-30 s)", "largo": "Largo (5 o 6 palabras, reto y resumen, 65-90 s)"}.get)
+    st.selectbox("Plantilla", disponibles(), format_func=lambda k: PLANTILLAS[k]["nombre"], key="f_plantilla",
+                 help=PLANTILLAS[st.session_state.f_plantilla]["descripcion"])
+    pl = st.session_state.f_plantilla
+    st.subheader("Gancho (" + PLANTILLAS[pl]["nombre"].lower() + ")")
     c = st.columns([3, 1])
-    c[0].text_input("Palabra grande del gancho", key="f_hook_word", help="Visible desde el primer fotograma.")
-    c[1].text_input("Emoji", key="f_hook_emoji")
-    st.text_input("Pregunta del quiz (arriba)", key="f_question")
-    c = st.columns(3)
-    for k in range(3):
-        c[k].text_input(f"Opción {'ABC'[k]}", key=f"f_opt{k}")
-    st.radio("Respuesta correcta", [0, 1, 2], format_func=lambda k: "ABC"[k], key="f_answer", horizontal=True)
+    c[0].text_input("Palabra grande del gancho", key="f_hook_word",
+                    help="Visible desde el primer fotograma. En «Adivina con emojis» es una pista con guiones bajos, no la palabra.")
+    c[1].text_input("Emoji", key="f_hook_emoji", disabled=(pl == "emojis"))
+    if pl == "quiz":
+        st.text_input("Pregunta del quiz (arriba)", key="f_question")
+        c = st.columns(3)
+        for k in range(3):
+            c[k].text_input(f"Opción {'ABC'[k]}", key=f"f_opt{k}")
+        st.radio("Respuesta correcta", [0, 1, 2], format_func=lambda k: "ABC"[k], key="f_answer", horizontal=True)
+    else:
+        st.text_input("Texto de arriba (vacío = el de la plantilla)", key="f_hook_title")
+        if pl == "error_comun":
+            c = st.columns(2)
+            c[0].text_input("Frase incorrecta (lo que se dice mal)", key="f_err_wrong")
+            c[1].text_input("Forma correcta (se revela con la 1.ª palabra)", key="f_err_right")
+        elif pl == "verdadero_falso":
+            st.text_input("Afirmación", key="f_vf_statement")
+            st.radio("Respuesta", [True, False], format_func=lambda b: "Verdadero" if b else "Falso", key="f_vf_answer", horizontal=True)
+        else:
+            c = st.columns(2)
+            c[0].text_input("Emojis (2 a 4, separados por espacio)", key="f_emo_icons")
+            c[1].text_input("Pista", key="f_emo_pista", placeholder="Se paga cada mes · 4 letras")
     st.caption("Voz del gancho: cada idioma en su propia pieza (nunca inglés dentro de una pieza en español). "
                f"Después se agrega una pausa de {cfg['duraciones']['pausa_quiz']} s con cuenta regresiva.")
     st.session_state.f_hook_pieces_val = st.data_editor(
@@ -165,11 +221,22 @@ with tab_form:
         column_config={"idioma": st.column_config.SelectboxColumn("idioma", options=["es", "en"], required=True),
                        "texto": st.column_config.TextColumn("texto")})
 
-    st.subheader("Palabras (3 o 4)")
+    st.subheader("Palabras (5 o 6)" if st.session_state.f_formato == "largo" else "Palabras (3 o 4)")
     st.session_state.f_words_val = st.data_editor(
         st.session_state.f_words, key=f"ed_words_{v}", num_rows="dynamic", width="stretch",
         column_config={c_: st.column_config.TextColumn(COL_NOMBRES[c_]) for c_ in COLS})
     st.caption("La primera palabra revela la respuesta del quiz: “¡Era la B! <traducción>”.")
+
+    if st.session_state.f_formato == "largo":
+        st.subheader("Formato largo: promesa y mini-reto")
+        c = st.columns(2)
+        c[0].text_input("Título de la promesa (vacío = «N palabras»)", key="f_promise_title")
+        c[1].text_input("Subtítulo (vacío = «y un reto al final»)", key="f_promise_sub")
+        c = st.columns(2)
+        c[0].text_input("Oración del reto, en inglés con ___", key="f_reto_sentence")
+        c[1].text_input("Respuesta del reto", key="f_reto_answer")
+        st.caption("Cada palabra: se dice sin traducción, hay 3 s para adivinar y luego se revela. "
+                   "Al final: mini-reto con 4 s, resumen y CTA. La transición cambia en cada escena.")
 
     st.subheader("CTA")
     st.selectbox("Modo", list(CTA_MODOS), format_func=CTA_MODOS.get, key="f_cta_mode")
@@ -197,7 +264,7 @@ with tab_form:
     c = st.columns([1, 3])
     if c[0].button("Guardar episodio", type="primary"):
         os.makedirs(EPISODIOS_DIR, exist_ok=True)
-        ruta = os.path.join(EPISODIOS_DIR, f"ep{ep['number']}.json")
+        ruta = os.path.join(EPISODIOS_DIR, f"{estado.prefijo()}ep{ep['number']}.json")
         with open(ruta, "w", encoding="utf-8") as f:
             json.dump(ep, f, ensure_ascii=False, indent=2)
         c[1].success(f"Guardado en {os.path.relpath(ruta, ROOT_DIR)}")
@@ -301,16 +368,18 @@ with tab_ia:
     st.caption("La IA usa tu suscripción de Claude (`claude -p`), sin clave de API. Revisa la propuesta, pásala al "
                "formulario y renderiza solo cuando la apruebes.")
     modelo, esfuerzo = selector_ia("ia")
+    formato_ia = st.radio("Formato", ["corto", "largo"], horizontal=True, key="ia_formato")
+    plantilla_ia = st.selectbox("Plantilla", disponibles(), format_func=lambda k: PLANTILLAS[k]["nombre"], key="ia_plantilla")
     c = st.columns([3, 1, 2, 2])
     tema = c[0].text_input("Tema", key="ia_tema", placeholder="viajes, trabajo, vida diaria, estudios…")
-    n_pal = c[1].selectbox("Palabras", [3, 4], key="ia_n")
+    n_pal = c[1].selectbox("Palabras", [3, 4, 5, 6], key="ia_n", help="Corto: 3 o 4. Largo: 5 o 6.")
     gancho = c[2].selectbox("Gancho", ["(la IA elige)"] + GANCHOS, key="ia_gancho")
     cta = c[3].selectbox("CTA", ["(la IA elige)"] + list(CTA_MODOS), key="ia_cta")
     if st.button("Generar propuesta", type="primary", disabled=not tema.strip()):
         with st.spinner(f"Pidiendo la propuesta a Claude ({modelo}, esfuerzo {esfuerzo})…"):
             try:
                 st.session_state.ia_res = ia.proponer(
-                    tema.strip(), cfg, modelo=modelo, esfuerzo=esfuerzo, n_palabras=n_pal,
+                    tema.strip(), cfg, modelo=modelo, esfuerzo=esfuerzo, n_palabras=n_pal, plantilla=plantilla_ia, formato=formato_ia,
                     gancho="" if gancho.startswith("(") else gancho, cta="" if cta.startswith("(") else cta)
                 st.session_state.ia_err = None
             except ia.IAError as e:
@@ -384,3 +453,10 @@ with tab_lote:
             caja.empty()
         elif validos:
             c[2].caption("Los episodios con ERROR no se guardan ni se renderizan.")
+
+# ---------------------------------------------------------------------- calendario y configuración
+with tab_cal:
+    ajustes_ui.tab_calendario(cfg, ep)
+
+with tab_cfg:
+    ajustes_ui.tab_config(cfg, ep)

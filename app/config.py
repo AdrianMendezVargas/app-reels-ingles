@@ -16,11 +16,38 @@ import copy
 import datetime as _dt
 import json
 import os
+import re
 import tempfile
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(APP_DIR)            # carpeta Videos: aquí van las carpetas por fecha
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+
+# Idiomas que se pueden enseñar. En el renderizador la voz "en" es SIEMPRE el idioma que se enseña
+# y "es" el idioma del público (el rótulo «en» es solo un nombre interno).
+IDIOMAS: dict = {
+    "en": {"nombre": "inglés", "edge": "en-US-ChristopherNeural", "kokoro": "am_fenrir"},
+    "fr": {"nombre": "francés", "edge": "fr-FR-HenriNeural", "kokoro": "ff_siwis"},
+    "pt": {"nombre": "portugués", "edge": "pt-BR-AntonioNeural", "kokoro": "pm_alex"},
+    "it": {"nombre": "italiano", "edge": "it-IT-DiegoNeural", "kokoro": "im_nicola"},
+    "de": {"nombre": "alemán", "edge": "de-DE-ConradNeural", "kokoro": "am_fenrir"},
+    "ja": {"nombre": "japonés", "edge": "ja-JP-KeitaNeural", "kokoro": "jm_kumo"},
+    "es": {"nombre": "español (para otras materias)", "edge": "es-MX-JorgeNeural", "kokoro": "em_alex"},
+}
+
+
+def aplicar_idioma(cfg: dict, codigo: str, materia: str | None = None) -> dict:
+    """Copia de cfg preparada para enseñar `codigo`: voz, nombre de materia y encabezado. No guarda nada."""
+    if codigo not in IDIOMAS:
+        raise ConfigError(f"idioma desconocido: {codigo}")
+    i = IDIOMAS[codigo]
+    n = copy.deepcopy(cfg)
+    n["serie"]["idioma_objetivo"] = codigo
+    n["serie"]["materia"] = materia or i["nombre"]
+    n["voz"]["voces"]["en"] = i["edge"]
+    n["voz"]["kokoro"]["voces"]["en"] = i["kokoro"]
+    return n
+
 
 DEFAULTS: dict = {
     "serie": {
@@ -30,6 +57,9 @@ DEFAULTS: dict = {
         "materia": "inglés",
         "idioma_objetivo": "en",
         "idioma_base": "es",
+        # Historial de palabras de esta serie. Vacío = _build\estado.json (la serie de inglés).
+        # Otra materia o idioma usa su propio archivo, p. ej. "_build/estado_frances.json".
+        "estado": "",
     },
     "calendario": {
         # Cuántos reels se programan por día de publicación.
@@ -83,6 +113,13 @@ DEFAULTS: dict = {
         "cola": 0.25,
         "pausa_cta": 2.5,
         "promesa": 2.0,
+        # Formato largo (65-90 s, ver Brief.md).
+        "promesa_larga": 4.0,
+        "palabra_larga": 8.0,
+        "pausa_adivinar": 3.0,
+        "pausa_reto": 4.0,
+        "reto": 6.0,
+        "resumen": 7.0,
         "total_objetivo": [27, 30],
         "largo_objetivo": [65, 90],
     },
@@ -137,7 +174,57 @@ def validate(cfg: dict) -> dict:
     v = cfg["musica"]["volumen"]
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 2:
         raise ConfigError("musica.volumen debe estar entre 0 y 2")
+    _validar_resto(cfg)
     return cfg
+
+
+COLORES_ESTILO = ("fondo", "texto", "acento", "gris", "tarjeta", "amarillo", "verde", "blanco")
+_RE_VELOCIDAD = re.compile(r"^[+-]\d{1,3}%$")
+
+
+def _es_rgb(c) -> bool:
+    return (isinstance(c, (list, tuple)) and len(c) == 3
+            and all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 255 for x in c))
+
+
+def _validar_resto(cfg: dict) -> None:
+    e = cfg["estilo"]
+    for k in COLORES_ESTILO:
+        if not _es_rgb(e[k]):
+            raise ConfigError(f"estilo.{k} debe ser [R, G, B] con números de 0 a 255 (vale {e[k]!r})")
+    if not e["colores_escena"] or not all(_es_rgb(c) for c in e["colores_escena"]):
+        raise ConfigError("estilo.colores_escena debe ser una lista no vacía de [R, G, B]")
+    z = e["zona_segura"]
+    if not (0 <= z["x_min"] < z["x_max"] <= 1080 and 0 < z["y_max"] <= 1920):
+        raise ConfigError("estilo.zona_segura: x_min < x_max <= 1080 e y_max entre 1 y 1920")
+    if cfg["voz"]["motor"] not in ("edge", "kokoro"):
+        raise ConfigError("voz.motor debe ser 'edge' o 'kokoro'")
+    for lang, v in cfg["voz"]["velocidad"].items():
+        if not _RE_VELOCIDAD.match(str(v)):
+            raise ConfigError(f"voz.velocidad.{lang} debe verse como '+10%' o '-5%' (vale {v!r})")
+    d = cfg["duraciones"]
+    for k in ("gancho", "pausa_quiz", "palabra", "cta", "gap", "cola", "pausa_cta", "promesa", "promesa_larga",
+              "palabra_larga", "pausa_adivinar", "pausa_reto", "reto", "resumen"):
+        if isinstance(d[k], bool) or not isinstance(d[k], (int, float)) or d[k] < 0:
+            raise ConfigError(f"duraciones.{k} debe ser un número >= 0 (vale {d[k]!r})")
+    if cfg["musica"]["bpm"] <= 0:
+        raise ConfigError("musica.bpm debe ser mayor que 0")
+    h = cfg["serie"]["hashtags"]
+    if not all(isinstance(x, str) and x.startswith("#") and len(x) > 1 and " " not in x for x in h):
+        raise ConfigError("serie.hashtags: cada uno debe empezar con # y no llevar espacios")
+    try:
+        cfg["serie"]["encabezado"].format(numero="01")
+    except (KeyError, IndexError, ValueError):
+        raise ConfigError("serie.encabezado solo admite {numero} (las demás llaves no se pueden usar)")
+
+
+def rgb_a_hex(c) -> str:
+    return "#%02x%02x%02x" % tuple(int(x) for x in c)
+
+
+def hex_a_rgb(h: str) -> list:
+    h = h.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 
 
 def load_config(path: str | None = None) -> dict:
