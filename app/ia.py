@@ -11,7 +11,7 @@ import shlex
 import shutil
 import subprocess as sp
 
-from plantillas import PLANTILLAS, disponibles
+from plantillas import GANCHOS, PLANTILLAS
 from renderer import estado
 from renderer.base import EPISODIOS_DIR, EpisodioError
 from renderer.escenas import normalizar
@@ -65,6 +65,7 @@ def construir_prompt(tema: str, cfg: dict, *, plantilla: str = "quiz", n_palabra
                       + json.dumps(parcial, ensure_ascii=False, indent=1))
     else:
         partes.append(f"Tema: {tema}.")
+    partes.append("gancho_tipo debe ser exactamente uno de: " + ", ".join(GANCHOS) + ".")
     if gancho:
         partes.append(f"Fórmula de gancho pedida: {gancho}.")
     if cta:

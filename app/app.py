@@ -20,8 +20,7 @@ from renderer.base import EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR, BUILD_DIR
 
 st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide")
 
-GANCHOS = ["pregunta de desafío", "error común", "afirmación fuerte", "frase cotidiana",
-           "antes y después", "corte de tiempo"]
+from plantillas import GANCHOS
 CTA_MODOS = {"write": "write: escribir una oración", "fill": "fill: completar el hueco",
              "error": "error: encontrar el error", "correct": "correct: corregir la oración fijada"}
 SEC_TIPOS = {"": "sin secundario", "save": "guardar", "follow": "seguir", "like": "like"}

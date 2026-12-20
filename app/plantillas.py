@@ -6,6 +6,9 @@ las ofrece sin tocar el resto del código.
 """
 from __future__ import annotations
 
+GANCHOS = ["pregunta de desafío", "error común", "afirmación fuerte", "frase cotidiana",
+           "antes y después", "corte de tiempo"]
+
 EJEMPLO_QUIZ = {
     "number": "13", "theme": "casa", "gancho_tipo": "pregunta de desafío",
     "hook_word": "rent", "hook_emoji": "🏠",

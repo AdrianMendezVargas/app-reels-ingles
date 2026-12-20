@@ -54,6 +54,7 @@ class TestIA(unittest.TestCase):
         p = ia.construir_prompt("viajes", cfg_ia(), n_palabras=4, numero="20")
         self.assertIn("viajes", p)
         self.assertIn("Cantidad de palabras: 4", p)
+        self.assertIn("gancho_tipo debe ser exactamente uno de: pregunta de desafío", p)
 
     def test_proponer_reintenta_con_el_error(self):
         malo = dict(EJEMPLO_QUIZ, words=EJEMPLO_QUIZ["words"][:1])
