@@ -124,7 +124,7 @@ with st.sidebar:
     disp = episodios_disponibles()
     sel = st.selectbox("Abrir episodio", ["(nuevo)"] + list(disp))
     c1, c2 = st.columns(2)
-    if c1.button("Abrir", use_container_width=True):
+    if c1.button("Abrir", width="stretch"):
         if sel == "(nuevo)":
             a_formulario(vacio())
         else:
@@ -159,13 +159,13 @@ with tab_form:
     st.caption("Voz del gancho: cada idioma en su propia pieza (nunca inglés dentro de una pieza en español). "
                f"Después se agrega una pausa de {cfg['duraciones']['pausa_quiz']} s con cuenta regresiva.")
     st.session_state.f_hook_pieces_val = st.data_editor(
-        st.session_state.f_hook_pieces, key=f"ed_hook_{v}", num_rows="dynamic", use_container_width=True,
+        st.session_state.f_hook_pieces, key=f"ed_hook_{v}", num_rows="dynamic", width="stretch",
         column_config={"idioma": st.column_config.SelectboxColumn("idioma", options=["es", "en"], required=True),
                        "texto": st.column_config.TextColumn("texto")})
 
     st.subheader("Palabras (3 o 4)")
     st.session_state.f_words_val = st.data_editor(
-        st.session_state.f_words, key=f"ed_words_{v}", num_rows="dynamic", use_container_width=True,
+        st.session_state.f_words, key=f"ed_words_{v}", num_rows="dynamic", width="stretch",
         column_config={c_: st.column_config.TextColumn(COL_NOMBRES[c_]) for c_ in COLS})
     st.caption("La primera palabra revela la respuesta del quiz: “¡Era la B! <traducción>”.")
 
@@ -221,7 +221,7 @@ with tab_prev:
         if r.frames:
             cols = st.columns(len(r.frames))
             for col, (lab, img) in zip(cols, r.frames):
-                col.image(img.resize((360, 640)), caption=lab, use_container_width=True)
+                col.image(img.resize((360, 640)), caption=lab, width="stretch")
 
 # ---------------------------------------------------------------------- render
 with tab_render:

@@ -109,7 +109,10 @@ def render(ep: dict, cfg: dict, out: str | None = None, *, musica: bool | None =
     clips = _audio.generar_clips(scenes, voz, ep["number"], ff, log=log)
     total = _audio.linea_de_tiempo(scenes, clips, cfg, musica)
     lz.total = total
-    hook_voz = scenes[0]["dur"] - cfg["duraciones"]["cola"]
+    # voz del gancho: de la primera a la última pieza hablada (sin la pausa del quiz)
+    h = scenes[0]
+    habl = [i for i, (lg, _) in enumerate(h["pieces"]) if lg != "pause"]
+    hook_voz = h["piece_starts"][habl[-1]] + h["piece_durs"][habl[-1]] if habl else 0.0
     if hook_voz > 3.0:
         log(f"AVISO: el gancho dura {hook_voz:.2f} s de voz (máximo 3 s)")
     mezcla = _audio.mezclar(scenes, clips, total, cfg, musica, log=log)
