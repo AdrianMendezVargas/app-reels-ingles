@@ -285,6 +285,18 @@ def selector_ia(prefijo: str):
     return modelo, esfuerzo
 
 
+def cargar_propuesta(prop: dict):
+    """Callback: corre antes de crear los widgets del formulario, así puede cambiar su estado."""
+    a_formulario(prop)
+    st.session_state.pop("check", None)
+    st.session_state.ia_pasada = True
+
+
+def abrir_de_lote(ep_l: dict):
+    a_formulario(ep_l)
+    st.session_state.pop("check", None)
+
+
 with tab_ia:
     st.caption("La IA usa tu suscripción de Claude (`claude -p`), sin clave de API. Revisa la propuesta, pásala al "
                "formulario y renderiza solo cuando la apruebes.")
@@ -313,10 +325,9 @@ with tab_ia:
             st.success("La propuesta pasa las validaciones. Revísala antes de usarla.")
         st.json(prop, expanded=False)
         c = st.columns(2)
-        if c[0].button("Pasar al formulario", type="primary"):
-            a_formulario(prop)
-            st.session_state.pop("check", None)
-            st.rerun()
+        c[0].button("Pasar al formulario", type="primary", on_click=cargar_propuesta, args=(prop,))
+        if st.session_state.pop("ia_pasada", False):
+            st.success("Cargada en el formulario: ve a la pestaña «1. Formulario».")
         c[1].caption("Después ve a la pestaña «1. Formulario». «Generar propuesta» otra vez da otra versión.")
 
 # ---------------------------------------------------------------------- lote
@@ -346,10 +357,10 @@ with tab_lote:
                                 "palabras": ", ".join(w.get("word", "") for w in i.ep.get("words", [])),
                                 "estado": i.estado, "detalle": " | ".join(i.errores + i.avisos)} for i in items]))
         validos = [i for i in items if not i.errores]
-        abrir = st.selectbox("Abrir en el formulario", [""] + [f"{i.ep.get('number')} · {i.origen}" for i in items])
-        if abrir and st.button("Abrir"):
-            a_formulario(next(i.ep for i in items if f"{i.ep.get('number')} · {i.origen}" == abrir))
-            st.rerun()
+        abrir = st.selectbox("Episodio a revisar", [""] + [f"{i.ep.get('number')} · {i.origen}" for i in items])
+        if abrir:
+            st.button("Abrir en el formulario", on_click=abrir_de_lote,
+                      args=(next(i.ep for i in items if f"{i.ep.get('number')} · {i.origen}" == abrir),))
         st.divider()
         c = st.columns(3)
         musica_l = c[0].toggle("Música de fondo", value=bool(cfg["musica"].get("activa", True)), key="lote_musica")

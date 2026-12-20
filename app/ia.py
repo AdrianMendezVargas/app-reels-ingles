@@ -27,6 +27,7 @@ REGLAS = """Reglas del Brief (obligatorias):
 - CTA principal: comentar. Cualquier oración que el espectador deba completar, corregir o usar va en inglés; solo la instrucción va en español.
   Modos: fill (cta_screen_sentence con ___ y cta_screen_hint), write, error (cta_screen_sentence con un error y cta_screen_hint), correct.
   Secundario opcional (uno): save (con razón concreta), follow (ligado a la serie), like (como votación). Prohibido pedir cosas a cambio de nada.
+  El texto de la pastilla secundaria (cta_secondary.text) es de UNA línea: máximo 24 caracteres (p. ej. «Guárdalo y repásalo»).
   La recompensa debe ser cumplible ("Leo las mejores en el próximo video").
 - No inventar datos que no se puedan verificar. No usar más de 4 palabras.
 - Rotar: gancho_tipo, cta_mode y secundario distintos a los del episodio anterior."""
