@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Autorización de TikTok</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#1f2937}h1,h2{color:#111827}a{color:#ff6b35}code,pre{background:#f3f4f6;padding:.15rem .4rem;border-radius:4px;word-break:break-all}nav a{margin-right:1rem}button{padding:.5rem 1rem;font-size:1rem}</style></head><body>
+<nav><a href="index.html">Home</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav><hr>
+<h1>Autorización de TikTok</h1>
+<p id="msg">Esperando respuesta de TikTok…</p>
+<p>Copia la dirección completa de esta página (de la barra del navegador) y pégala en la pestaña «8. TikTok» de la app.</p>
+<p><button id="copiar" hidden>Copiar dirección</button></p>
+<p>Esta página no guarda ni envía nada: solo muestra la dirección a la que TikTok te redirigió.</p>
+<script>
+var q=new URLSearchParams(location.search),m=document.getElementById('msg'),b=document.getElementById('copiar');
+if(q.get('error')){m.textContent='TikTok rechazó la autorización: '+q.get('error')+' '+(q.get('error_description')||'');}
+else if(q.get('code')){m.textContent='Listo: TikTok autorizó la cuenta.';b.hidden=false;
+b.onclick=function(){navigator.clipboard.writeText(location.href).then(function(){b.textContent='Copiado'})};}
+else{m.textContent='Esta página es el destino del inicio de sesión de TikTok; no hay nada que ver aquí hasta que autorices desde la app.';}
+</script></body></html>
