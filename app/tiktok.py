@@ -20,11 +20,14 @@ Desde la terminal (carpeta app):
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
+import http.server
 import json
 import os
 import secrets
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -126,13 +129,72 @@ def _exigir_credenciales() -> dict:
 
 
 # ---------------------------------------------------------------- OAuth
-def url_autorizacion(state: str | None = None) -> tuple[str, str]:
-    """(url, state). Abre la url en el navegador; guarda el state para compararlo al volver."""
+def es_loopback(uri: str) -> bool:
+    """True si la redirect URI es de tipo «app de escritorio»: http://localhost:PUERTO o http://127.0.0.1:PUERTO."""
+    u = urllib.parse.urlparse(uri)
+    return u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1") and u.port is not None
+
+
+def nuevo_verifier() -> str:
+    return secrets.token_urlsafe(64)[:96]      # 43-128 caracteres permitidos por PKCE
+
+
+def _challenge(verifier: str) -> str:
+    # TikTok pide SHA-256 en HEXADECIMAL (no base64url como el RFC 7636).
+    return hashlib.sha256(verifier.encode()).hexdigest()
+
+
+def url_autorizacion(state: str | None = None, verifier: str | None = None) -> tuple[str, str]:
+    """(url, state). Con redirect URI de escritorio (localhost) hay que pasar un verifier PKCE
+    (nuevo_verifier()) y guardarlo para canjear_codigo."""
     c = _exigir_credenciales()
     state = state or secrets.token_urlsafe(16)
-    q = urllib.parse.urlencode({"client_key": c["client_key"], "scope": SCOPE, "response_type": "code",
-                                "redirect_uri": c["redirect_uri"], "state": state})
-    return f"{AUTH_URL}?{q}", state
+    p = {"client_key": c["client_key"], "scope": SCOPE, "response_type": "code",
+         "redirect_uri": c["redirect_uri"], "state": state}
+    if es_loopback(c["redirect_uri"]):
+        if not verifier:
+            raise TikTokError("con redirect URI de localhost hace falta un verifier PKCE")
+        p.update(code_challenge=_challenge(verifier), code_challenge_method="S256")
+    return f"{AUTH_URL}?{urllib.parse.urlencode(p)}", state
+
+
+def esperar_callback(redirect_uri: str, state: str, timeout: int = 180) -> str:
+    """Abre un servidor local de un solo uso en la redirect URI y devuelve el code cuando TikTok redirige."""
+    u = urllib.parse.urlparse(redirect_uri)
+    resultado: dict = {}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            g = urllib.parse.urlparse(self.path)
+            if g.path.rstrip("/") != u.path.rstrip("/"):
+                self.send_response(404)
+                self.end_headers()
+                return
+            resultado["url"] = redirect_uri.split("?")[0] + "?" + g.query
+            ok = "code=" in g.query
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(("<meta charset=utf-8><h2>%s</h2><p>Ya puedes cerrar esta pestaña y volver a la app.</p>"
+                              % ("Cuenta autorizada" if ok else "TikTok no autorizó la cuenta")).encode())
+
+        def log_message(self, *a):
+            pass
+
+    try:
+        srv = http.server.HTTPServer((u.hostname, u.port), H)
+    except OSError as e:
+        raise TikTokError(f"no pude abrir {u.hostname}:{u.port} para recibir la respuesta de TikTok: {e}")
+    srv.timeout = 1
+    fin = time.time() + timeout
+    try:
+        while "url" not in resultado and time.time() < fin:
+            srv.handle_request()
+    finally:
+        srv.server_close()
+    if "url" not in resultado:
+        raise TikTokError("se acabó el tiempo esperando la autorización de TikTok")
+    return extraer_codigo(resultado["url"], state)
 
 
 def extraer_codigo(texto: str, state_esperado: str | None = None) -> str:
@@ -165,10 +227,13 @@ def _pedir_token(params: dict) -> dict:
     }
 
 
-def canjear_codigo(code: str) -> dict:
+def canjear_codigo(code: str, verifier: str | None = None) -> dict:
     c = _exigir_credenciales()
-    t = _pedir_token({"client_key": c["client_key"], "client_secret": c["client_secret"], "code": code,
-                      "grant_type": "authorization_code", "redirect_uri": c["redirect_uri"]})
+    p = {"client_key": c["client_key"], "client_secret": c["client_secret"], "code": code,
+         "grant_type": "authorization_code", "redirect_uri": c["redirect_uri"]}
+    if verifier:
+        p["code_verifier"] = verifier
+    t = _pedir_token(p)
     _guardar_json(TOKENS_PATH, t)
     return t
 

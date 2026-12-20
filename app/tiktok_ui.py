@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import webbrowser
 
 import streamlit as st
 
@@ -36,6 +37,20 @@ def tab_tiktok(cfg: dict, ep: dict | None = None):
             st.rerun()
     elif not all(tiktok.credenciales().values()):
         st.info("Completa las credenciales primero.")
+    elif tiktok.es_loopback(tiktok.credenciales()["redirect_uri"]):
+        st.caption("Tu Redirect URI es de localhost: al pulsar, se abre TikTok y la app recibe la respuesta sola.")
+        if st.button("Autorizar con TikTok"):
+            verifier = tiktok.nuevo_verifier()
+            try:
+                url, state = tiktok.url_autorizacion(verifier=verifier)
+                st.markdown(f"Si no se abrió solo: [abrir TikTok y autorizar]({url})")
+                webbrowser.open(url)
+                with st.spinner("Esperando que autorices en TikTok (3 min máx.)…"):
+                    code = tiktok.esperar_callback(tiktok.credenciales()["redirect_uri"], state)
+                    tiktok.canjear_codigo(code, verifier)
+                st.rerun()
+            except tiktok.TikTokError as e:
+                st.error(str(e))
     else:
         if st.button("Generar enlace de autorización"):
             url, state = tiktok.url_autorizacion()

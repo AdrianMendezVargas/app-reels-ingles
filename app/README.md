@@ -71,6 +71,10 @@ y su cuerpo del gancho en `renderer\dibujo.py`.
 
 Pestaña **8. TikTok**. Sube el reel a tu bandeja de borradores de TikTok (Content Posting API, modo *upload*, alcance `video.upload`) y lo publicas tú desde el móvil. No necesita la auditoría de TikTok.
 
+**Dos formas de Redirect URI (según la plataforma que elijas en el portal de TikTok):**
+- **Desktop** (la más simple, sin GitHub Pages): registra `http://127.0.0.1:8765/callback/` (host localhost o 127.0.0.1 y puerto obligatorio). En la pestaña, «Autorizar con TikTok» abre el navegador y la app recibe la respuesta sola, con PKCE.
+- **Web**: Redirect URI `https`, por ejemplo la de GitHub Pages (`docs/callback.html`), y pegas en la app la URL de vuelta.
+
 **Lo que tienes que hacer tú una vez:**
 1. Entra a developers.tiktok.com, crea una cuenta de desarrollador y una **app**.
 2. Añade los productos **Login Kit** y **Content Posting API** (activa el alcance `video.upload`).

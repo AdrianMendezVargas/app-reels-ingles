@@ -97,6 +97,50 @@ class TestOAuth(Base):
         self.assertFalse(tiktok.estado_sesion()["conectado"])
 
 
+class TestLoopback(Base):
+    URI = "http://127.0.0.1:8765/callback/"
+
+    def test_es_loopback(self):
+        self.assertTrue(tiktok.es_loopback(self.URI))
+        self.assertTrue(tiktok.es_loopback("http://localhost:9000/cb"))
+        self.assertFalse(tiktok.es_loopback("https://ejemplo.com/cb"))
+        self.assertFalse(tiktok.es_loopback("http://127.0.0.1/cb"))     # sin puerto
+
+    def test_url_con_pkce_hex(self):
+        import hashlib
+        v = tiktok.nuevo_verifier()
+        self.assertTrue(43 <= len(v) <= 128)
+        with mock.patch.dict(os.environ, {"TIKTOK_REDIRECT_URI": self.URI}):
+            url, _ = tiktok.url_autorizacion("s", v)
+            self.assertIn("code_challenge=" + hashlib.sha256(v.encode()).hexdigest(), url)
+            self.assertIn("code_challenge_method=S256", url)
+            with self.assertRaises(tiktok.TikTokError):
+                tiktok.url_autorizacion("s")                      # sin verifier
+
+    def test_https_no_lleva_pkce(self):
+        url, _ = tiktok.url_autorizacion("s")
+        self.assertNotIn("code_challenge", url)
+
+    def test_esperar_callback_recibe_el_code(self):
+        import threading
+        import urllib.request
+        uri = "http://127.0.0.1:18765/callback/"
+
+        def visita():
+            time.sleep(0.5)
+            urllib.request.urlopen(uri + "?code=XYZ&state=st", timeout=5).read()
+        th = threading.Thread(target=visita)
+        th.start()
+        self.assertEqual(tiktok.esperar_callback(uri, "st", timeout=10), "XYZ")
+        th.join()
+
+    def test_canjear_envia_code_verifier(self):
+        r = json.dumps({"access_token": "a", "refresh_token": "r"}).encode()
+        with mock.patch.object(tiktok, "_http", return_value=(200, {}, r)) as h:
+            tiktok.canjear_codigo("C", "VER")
+        self.assertIn("code_verifier=VER", h.call_args[0][3].decode())
+
+
 class TestEnvio(Base):
     def test_plan_trozos(self):
         self.assertEqual(tiktok.plan_trozos(1000), (1000, 1))
