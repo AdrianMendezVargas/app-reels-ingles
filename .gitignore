@@ -42,3 +42,13 @@ _build/_ep_block_base.txt
 app/tiktok_credenciales.json
 app/tiktok_tokens.json
 app/tiktok_enviados.json
+
+# ---- Contenido generado: NO va al repo (el repo es solo código) ----
+# Carpeta por defecto de todo lo generado (o la que apunte REELS_CONTENIDO): episodios, estado,
+# audio, previews, carpetas por fecha y videos.
+contenido/
+# Contenido que antes vivía mezclado con el código (legado)
+_build/episodes/
+_build/estado*.json
+_build/estado*.json.bak
+app/episodios/

@@ -10,12 +10,15 @@ from dataclasses import dataclass
 
 from PIL import ImageFont
 
-APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT_DIR = os.path.dirname(APP_DIR)                 # carpeta Videos
-BUILD_DIR = os.path.join(ROOT_DIR, "_build")
-ESTADO_PATH = os.path.join(BUILD_DIR, "estado.json")
-PREVIEW_DIR = os.path.join(BUILD_DIR, "preview")
-EPISODIOS_DIR = os.path.join(APP_DIR, "episodios")
+from config import APP_DIR, CONTENT_DIR, REPO_DIR, ROOT_DIR  # noqa: E402,F401  (ROOT_DIR = CONTENT_DIR)
+
+# Todo lo generado vive en CONTENT_DIR (REELS_CONTENIDO o <repo>/contenido); el repo solo tiene código.
+BUILD_DIR = CONTENT_DIR                              # nombre histórico: caché de audio y temporales
+ESTADO_PATH = os.path.join(CONTENT_DIR, "estado.json")
+PREVIEW_DIR = os.path.join(CONTENT_DIR, "preview")
+AUDIO_DIR = os.path.join(CONTENT_DIR, "audio")
+EPISODIOS_DIR = os.path.join(CONTENT_DIR, "episodios")
+EJEMPLOS_DIR = os.path.join(APP_DIR, "ejemplos")     # episodios de ejemplo, sí van en git
 
 W, H, FPS, SR = 1080, 1920, 30, 24000
 BODY_W = 800

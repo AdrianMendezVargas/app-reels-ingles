@@ -20,7 +20,20 @@ import re
 import tempfile
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT_DIR = os.path.dirname(APP_DIR)            # carpeta Videos: aquí van las carpetas por fecha
+REPO_DIR = os.path.dirname(APP_DIR)            # el proyecto (código); nada generado vive aquí
+
+
+def _carpeta_contenido() -> str:
+    """Dónde vive TODO lo generado (episodios, estado, audio, previews, carpetas por fecha y videos).
+
+    Se elige con la variable de entorno REELS_CONTENIDO; si no existe, <repo>/contenido (que git ignora).
+    Puede apuntar fuera del repo, p. ej. D:\\ReelsContenido.
+    """
+    return os.path.abspath(os.path.expanduser(os.environ.get("REELS_CONTENIDO") or os.path.join(REPO_DIR, "contenido")))
+
+
+CONTENT_DIR = _carpeta_contenido()
+ROOT_DIR = CONTENT_DIR                         # aquí van las carpetas por fecha
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
 
 # Idiomas que se pueden enseñar. En el renderizador la voz "en" es SIEMPRE el idioma que se enseña
@@ -57,8 +70,8 @@ DEFAULTS: dict = {
         "materia": "inglés",
         "idioma_objetivo": "en",
         "idioma_base": "es",
-        # Historial de palabras de esta serie. Vacío = _build\estado.json (la serie de inglés).
-        # Otra materia o idioma usa su propio archivo, p. ej. "_build/estado_frances.json".
+        # Historial de palabras de esta serie. Vacío = estado.json de la carpeta de contenido (la serie de inglés).
+        # Otra materia o idioma usa su propio archivo (relativo a esa carpeta), p. ej. "estado_frances.json".
         "estado": "",
     },
     "calendario": {

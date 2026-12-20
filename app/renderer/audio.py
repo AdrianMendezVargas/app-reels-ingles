@@ -12,7 +12,7 @@ import wave
 
 import numpy as np
 
-from .base import SR, BUILD_DIR, EpisodioError
+from .base import SR, AUDIO_DIR, EpisodioError
 
 
 class Voz:
@@ -96,11 +96,11 @@ def _leer_wav(path):
 
 def audio_dir(numero: str, engine: str) -> str:
     from . import estado
-    return os.path.join(BUILD_DIR, f"audio_{estado.prefijo()}ep{numero}_app_{engine}")
+    return os.path.join(AUDIO_DIR, f"audio_{estado.prefijo()}ep{numero}_app_{engine}")
 
 
 def generar_clips(scenes, voz: Voz, numero: str, ff, log=print) -> dict:
-    """Un clip por (idioma, texto). Caché en _build/audio_epNN_app_<motor>/ con huella."""
+    """Un clip por (idioma, texto). Caché en <contenido>/audio/audio_epNN_app_<motor>/ con huella."""
     d = audio_dir(numero, voz.engine)
     os.makedirs(d, exist_ok=True)
     fp = voz.huella(scenes)

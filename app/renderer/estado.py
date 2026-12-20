@@ -1,13 +1,13 @@
-"""Validación contra el historial de la serie (_build/estado.json) y su actualización."""
+"""Validación contra el historial de la serie (estado.json en la carpeta de contenido) y su actualización."""
 from __future__ import annotations
 
 import json
 import os
 import re
 
-from .base import BUILD_DIR, EPISODIOS_DIR, ESTADO_PATH
+from .base import CONTENT_DIR, EPISODIOS_DIR, ESTADO_PATH
 
-CARPETAS_EPISODIOS = (os.path.join(BUILD_DIR, "episodes"), EPISODIOS_DIR)
+CARPETAS_EPISODIOS = (EPISODIOS_DIR,)
 
 
 RUTA = ESTADO_PATH   # historial de la serie activa; configurar(cfg) lo cambia
@@ -17,7 +17,7 @@ def configurar(cfg: dict) -> str:
     """Elige el historial según serie.estado de la config (vacío = el de la serie de inglés)."""
     global RUTA
     e = cfg["serie"].get("estado", "")
-    RUTA = os.path.normpath(os.path.join(os.path.dirname(BUILD_DIR), e)) if e else ESTADO_PATH
+    RUTA = os.path.normpath(os.path.join(CONTENT_DIR, e)) if e else ESTADO_PATH
     return RUTA
 
 

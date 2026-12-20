@@ -107,9 +107,9 @@ class TestIdiomasYSeries(unittest.TestCase):
         c = cfg()
         try:
             self.assertEqual(estado.prefijo(), "")
-            c["serie"]["estado"] = "_build/estado_frances.json"
+            c["serie"]["estado"] = "estado_frances.json"
             ruta = estado.configurar(c)
-            self.assertTrue(ruta.endswith(os.path.join("_build", "estado_frances.json")))
+            self.assertTrue(ruta.endswith("estado_frances.json"))
             self.assertEqual(estado.prefijo(), "frances_")
             self.assertEqual(estado.cargar(), {"descartadas": [], "episodios": []})   # no lee el de inglés
             with tempfile.TemporaryDirectory() as d:

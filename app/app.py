@@ -20,7 +20,7 @@ import tiktok_ui
 from config import load_config, save_config
 from renderer import EpisodioError, carpeta_final, check, nombre_archivo, render
 from renderer import estado
-from renderer.base import EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR, BUILD_DIR
+from renderer.base import EJEMPLOS_DIR, EPISODIOS_DIR, PREVIEW_DIR, ROOT_DIR
 
 st.set_page_config(page_title="Reels", page_icon="🎬", layout="wide", initial_sidebar_state="expanded")
 
@@ -38,9 +38,9 @@ estado.configurar(cfg)
 
 # ---------------------------------------------------------------------- episodios
 def episodios_disponibles() -> dict[str, str]:
-    """Episodios con formato quiz: los de la app y los *_v2.json de _build."""
+    """Episodios con formato quiz: los de la carpeta de contenido y los ejemplos del repo."""
     rutas = sorted(glob.glob(os.path.join(EPISODIOS_DIR, "*.json")))
-    rutas += sorted(glob.glob(os.path.join(BUILD_DIR, "episodes", "*_v2.json")))
+    rutas += sorted(glob.glob(os.path.join(EJEMPLOS_DIR, "*.json")))
     return {os.path.relpath(p, ROOT_DIR): p for p in rutas}
 
 
@@ -354,7 +354,7 @@ with tab_render:
     musica = c[0].toggle("Música de fondo", value=bool(cfg["musica"].get("activa", True)),
                          help="Apágala si lo vas a publicar con música de TikTok.")
     tipo = c[1].radio("Tipo", ["Prueba", "Final"], horizontal=True,
-                      help="Prueba: _build\\preview, no toca estado.json. Final: carpeta del día y actualiza estado.json.")
+                      help="Prueba: <contenido>\\preview, no toca estado.json. Final: carpeta del día y actualiza estado.json.")
     if ep.get("words"):
         if tipo == "Final":
             destino = os.path.join(carpeta_final(ep, cfg), ep["out_name"])

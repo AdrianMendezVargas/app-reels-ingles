@@ -1,7 +1,21 @@
 # App de reels (fases 1 a 5)
 
-Formulario, vista previa y render del formato quiz aprobado (`_build\episodes\ep12_v2.json`,
-`_build\preview\reel_12_prueba_v4_musica.mp4`). Los scripts de `_build` no se tocan.
+## Código vs. contenido generado
+El repo solo tiene **código** y documentación. Todo lo generado vive en una carpeta de contenido que git ignora:
+`<repo>\contenido\` por defecto, o la que indiques con la variable de entorno `REELS_CONTENIDO`
+(p. ej. `setx REELS_CONTENIDO D:\ReelsContenido`).
+```
+contenido\
+  estado.json            historial de la serie (estado_<serie>.json para otras materias)
+  episodios\             epNN.json guardados por la app
+  audio\                 caché de voz por episodio
+  preview\               renders de prueba
+  2026-12-20\            carpetas por fecha con los videos finales
+```
+Los episodios de ejemplo (`app\ejemplos\`) sí van en git. Credenciales y tokens de TikTok siguen en `app\` (ignorados).
+Los scripts antiguos de `_build` siguen en el repo sin cambios (usan sus propias rutas).
+
+Formulario, vista previa y render del formato quiz aprobado (`app\ejemplos\ep12_v2.json`). Los scripts de `_build` no se tocan.
 
 ## Instalar y abrir
 ```
