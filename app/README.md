@@ -108,9 +108,9 @@ Límites de TikTok: 6 solicitudes por minuto (la app espera entre videos) y el e
 
 ## Línea de comandos
 ```
-python -m renderer episodios\ep13.json --check
-python -m renderer episodios\ep13.json --out prueba.mp4 --musica
-python -m renderer episodios\ep13.json --final
+python -m renderer ..\contenido\episodios\ep13.json --check
+python -m renderer ..\contenido\episodios\ep13.json --out prueba.mp4 --musica
+python -m renderer ..\contenido\episodios\ep13.json --final
 ```
 
 ## Código
