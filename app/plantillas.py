@@ -40,7 +40,7 @@ EJEMPLO_ERROR = {
 EJEMPLO_VF = {
     "plantilla": "verdadero_falso", "number": "15", "theme": "palabras engañosas", "gancho_tipo": "afirmación fuerte",
     "hook_word": "actually", "hook_emoji": "🤨",
-    "hook_pieces": [["es", "¿Verdadero o falso?"], ["en", "actually"], ["es", "No significa actualmente"]],
+    "hook_pieces": [["en", "actually"], ["es", "¿significa actualmente?"]],
     "hook_title": "¿Verdadero o falso?",
     "vf": {"statement": "«Actually» significa «actualmente».", "answer": False},
     "words": [{"word": "actually", "pron": "AK-chu-a-li", "trad": "en realidad (no «actualmente»)",

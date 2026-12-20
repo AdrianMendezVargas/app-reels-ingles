@@ -182,15 +182,18 @@ class Lienzo:
         f_pop = font(fb, int(f_big.size * pop(t)))
         shake = 16 * np.sin(t * 70) * (1 - prog(t, 0, 0.5)) if t < 90 else 0
         self.block(d, [ep["hook_word"]], f_pop, 620 + (f_big.size - f_pop.size) / 2, st.amarillo, maxw=HEAD_W, dx=shake)
+        t_p = ps[-1]
+        pausa = float(s["pieces"][-1][1])
+        self.en_cuenta = 0 < t_p <= t < t_p + pausa
+        self.pos_cuenta = (860, 490)   # al lado del emoji; la fila de emojis la mueve abajo
         {"quiz": self.cuerpo_quiz, "error_comun": self.cuerpo_error,
          "verdadero_falso": self.cuerpo_vf, "emojis": self.cuerpo_emojis}[plantilla](d, t)
         # cuenta regresiva durante la pausa
-        t_p = ps[-1]
-        pausa = float(s["pieces"][-1][1])
-        if 0 < t_p <= t < t_p + pausa:
+        if self.en_cuenta:
             n = 3 - int((t - t_p) / (pausa / 3))
-            d.ellipse((790, 420, 930, 560), fill=st.amarillo)
-            d.text((860, 490), str(n), font=font(fb, 90), fill=st.texto, anchor="mm")
+            cx, cy = self.pos_cuenta
+            d.ellipse((cx - 70, cy - 70, cx + 70, cy + 70), fill=st.amarillo)
+            d.text((cx, cy), str(n), font=font(fb, 90), fill=st.texto, anchor="mm")
 
     def emoji_fila(self, d, icons, cy, t):
         """Varios emojis en fila (plantilla emojis): entran uno tras otro y laten."""
@@ -268,7 +271,10 @@ class Lienzo:
         dx = (1 - ease_out(prog(t, 0.1, 0.25))) * 60
         self.card(d, 140, 900, 940, 900 + h)
         self.block(d, lineas, font(fb, 50), 924 + dx * 0, st.texto, gap=1.24)
-        self.block(d, ["Piensa la palabra en inglés"], font(fb, 44), 900 + h + 40, st.blanco)
+        if self.en_cuenta:   # la cuenta ocupa el sitio del texto: a un lado taparía los emojis
+            self.pos_cuenta = (540, 900 + h + 100)
+        else:
+            self.block(d, ["Piensa la palabra en inglés"], font(fb, 44), 900 + h + 40, st.blanco)
 
     def cuerpo_quiz(self, d, t):
         st, fb, quiz = self.st, self.fb, self.quiz
