@@ -19,7 +19,15 @@ def normalizar(ep: dict) -> dict:
     if faltan:
         raise EpisodioError("faltan campos: " + ", ".join(faltan))
     ep["number"] = str(ep["number"])
-    ep["hook_pieces"] = [tuple(p) for p in ep["hook_pieces"]]
+    # Una pieza que es solo puntuación ("?") no genera audio en edge-tts: se une a la frase anterior.
+    piezas: list = []
+    for p in ep["hook_pieces"]:
+        lang, texto = p[0], str(p[1])
+        if piezas and not any(c.isalnum() for c in texto) and texto.strip():
+            piezas[-1] = (piezas[-1][0], piezas[-1][1].rstrip() + texto.strip())
+        else:
+            piezas.append((lang, texto))
+    ep["hook_pieces"] = piezas
     for lang, texto in ep["hook_pieces"]:
         if lang not in ("en", "es"):
             raise EpisodioError(f"idioma de pieza desconocido en el gancho: {lang}")

@@ -81,6 +81,13 @@ class TestVoz(unittest.TestCase):
             normalizar(ep)
 
 
+    def test_puntuacion_sola_se_une_a_la_frase_anterior(self):
+        from renderer.escenas import normalizar
+        ep = ep12()
+        ep["hook_pieces"] = [["es", "Confiesa: ¿tienes un"], ["en", "crush"], ["es", "?"]]
+        self.assertEqual(normalizar(ep)["hook_pieces"][-1], ("en", "crush?"))
+
+
 class TestLote(unittest.TestCase):
     def test_csv_agrupa_por_episodio(self):
         eps = lote.leer_csv(lote.PLANTILLA_CSV)
