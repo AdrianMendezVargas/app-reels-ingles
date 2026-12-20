@@ -88,12 +88,25 @@ def tab_tiktok(cfg: dict, ep: dict | None = None):
                             + ("  ✓ ya enviado" if tiktok.ya_enviado(p) else ""))
         if st.button("Enviar como borrador a TikTok"):
             try:
-                with st.spinner("Subiendo…"):
-                    pid = tiktok.enviar_borrador(ruta)
-                tiktok.marcar_enviado(ruta, pid)
-                st.success(f"Enviado. Abre TikTok en el móvil: está en tus borradores. (id {pid})")
+                with st.spinner("Subiendo y esperando la respuesta de TikTok…"):
+                    pid, d = tiktok.enviar_y_verificar(ruta)
+                st.success(f"TikTok respondió: {d.get('status', 'sin estado')} (id {pid}). "
+                           "Mira en el móvil: Bandeja de entrada, Notificaciones del sistema.")
             except tiktok.TikTokError as e:
                 st.error(str(e))
+
+    reg = tiktok.enviados()
+    if reg and st.button("Consultar el estado de los últimos envíos"):
+        try:
+            token = tiktok.token_valido()
+            for k, v in list(reg.items())[-5:]:
+                try:
+                    d = tiktok.estado_publicacion(v["publish_id"], token)
+                    st.write(f"{k}: **{d.get('status', '?')}** {d.get('fail_reason', '')}")
+                except tiktok.TikTokError as e:
+                    st.write(f"{k}: {e}")
+        except tiktok.TikTokError as e:
+            st.error(str(e))
 
     # ------------------------------------------------ calendario
     st.subheader("4. Enviar según el calendario")

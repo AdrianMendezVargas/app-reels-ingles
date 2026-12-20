@@ -187,6 +187,29 @@ class TestEnvio(Base):
                 tiktok.enviar_borrador(p, "T")
 
 
+class TestEstado(Base):
+    def test_esperar_estado_hasta_final(self):
+        r = iter([{"status": "PROCESSING_UPLOAD"}, {"status": "SEND_TO_USER_INBOX"}])
+        with mock.patch.object(tiktok, "estado_publicacion", side_effect=lambda *a: next(r)), \
+                mock.patch.object(tiktok.time, "sleep"):
+            self.assertEqual(tiktok.esperar_estado("P", "T")["status"], "SEND_TO_USER_INBOX")
+
+    def test_fallo_no_se_registra(self):
+        p = self.video("2026-12-20", "f.mp4")
+        with mock.patch.object(tiktok, "enviar_borrador", return_value="P"), \
+                mock.patch.object(tiktok, "esperar_estado", return_value={"status": "FAILED", "fail_reason": "x"}):
+            with self.assertRaisesRegex(tiktok.TikTokError, "x"):
+                tiktok.enviar_y_verificar(p, "T")
+        self.assertFalse(tiktok.ya_enviado(p))
+
+    def test_exito_se_registra(self):
+        p = self.video("2026-12-20", "g.mp4")
+        with mock.patch.object(tiktok, "enviar_borrador", return_value="P"), \
+                mock.patch.object(tiktok, "esperar_estado", return_value={"status": "SEND_TO_USER_INBOX"}):
+            tiktok.enviar_y_verificar(p, "T")
+        self.assertTrue(tiktok.ya_enviado(p))
+
+
 class TestCalendario(Base):
     def test_videos_y_pendientes(self):
         a = self.video("2026-12-19", "a.mp4")
@@ -213,6 +236,7 @@ class TestCalendario(Base):
         # versión directa: fijar «hoy» con un reloj simulado
         with mock.patch.object(tiktok, "token_valido", return_value="T"), \
                 mock.patch.object(tiktok, "enviar_borrador", side_effect=envia), \
+                mock.patch.object(tiktok, "esperar_estado", return_value={"status": "SEND_TO_USER_INBOX"}), \
                 mock.patch.object(tiktok.time, "sleep"), \
                 mock.patch.object(tiktok._dt, "date", wraps=dt.date) as d:
             d.today.return_value = hoy

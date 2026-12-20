@@ -325,6 +325,34 @@ def estado_publicacion(publish_id: str, token: str | None = None) -> dict:
     return r.get("data") or {}
 
 
+ESTADOS_FINALES = ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE", "FAILED")
+
+
+def esperar_estado(publish_id: str, token: str | None = None, timeout: int = 45, pausa: float = 3.0) -> dict:
+    """Consulta el estado hasta que sea final o se acabe el tiempo. Devuelve el dict de TikTok
+    (status: PROCESSING_UPLOAD, PROCESSING_DOWNLOAD, SEND_TO_USER_INBOX, PUBLISH_COMPLETE o FAILED;
+    fail_reason si falló)."""
+    token = token or token_valido()
+    fin = time.time() + timeout
+    d: dict = {}
+    while True:
+        d = estado_publicacion(publish_id, token)
+        if d.get("status") in ESTADOS_FINALES or time.time() >= fin:
+            return d
+        time.sleep(pausa)
+
+
+def enviar_y_verificar(ruta: str, token: str | None = None) -> tuple[str, dict]:
+    """Envía el borrador, espera el estado de TikTok y solo lo registra como enviado si no falló."""
+    token = token or token_valido()
+    pid = enviar_borrador(ruta, token)
+    d = esperar_estado(pid, token)
+    if d.get("status") == "FAILED":
+        raise TikTokError(f"TikTok rechazó el video: {d.get('fail_reason', 'sin motivo')}")
+    marcar_enviado(ruta, pid)
+    return pid, d
+
+
 # ---------------------------------------------------------------- registro y calendario
 def enviados() -> dict:
     """{ruta relativa a Videos: {'publish_id', 'fecha'}}"""
@@ -384,12 +412,11 @@ def enviar_pendientes(cfg: dict | None = None, solo_hoy: bool = False, log=print
         if v["enviado"]:
             continue
         try:
-            pid = enviar_borrador(v["ruta"], token)
+            pid, _ = enviar_y_verificar(v["ruta"], token)
         except TikTokError as e:
             errores.append(f"{v['nombre']}: {e}")
             log(f"✗ {v['nombre']}: {e}")
             continue
-        marcar_enviado(v["ruta"], pid)
         ok += 1
         log(f"✓ {v['nombre']} -> borrador ({pid})")
         time.sleep(11)    # el endpoint admite 6 solicitudes por minuto por usuario
@@ -403,9 +430,8 @@ def main(argv: list[str]) -> int:
             print(f"{ok} enviados, {len(err)} con error")
             return 1 if err else 0
         if len(argv) >= 3 and argv[1] == "enviar":
-            pid = enviar_borrador(argv[2])
-            marcar_enviado(argv[2], pid)
-            print("borrador enviado:", pid)
+            pid, d = enviar_y_verificar(argv[2])
+            print("borrador enviado:", pid, d.get("status", ""))
             return 0
     except TikTokError as e:
         print("Error:", e)
