@@ -16,6 +16,7 @@ import copy
 import datetime as _dt
 import json
 import os
+import re
 import tempfile
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -137,7 +138,56 @@ def validate(cfg: dict) -> dict:
     v = cfg["musica"]["volumen"]
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 2:
         raise ConfigError("musica.volumen debe estar entre 0 y 2")
+    _validar_resto(cfg)
     return cfg
+
+
+COLORES_ESTILO = ("fondo", "texto", "acento", "gris", "tarjeta", "amarillo", "verde", "blanco")
+_RE_VELOCIDAD = re.compile(r"^[+-]\d{1,3}%$")
+
+
+def _es_rgb(c) -> bool:
+    return (isinstance(c, (list, tuple)) and len(c) == 3
+            and all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 255 for x in c))
+
+
+def _validar_resto(cfg: dict) -> None:
+    e = cfg["estilo"]
+    for k in COLORES_ESTILO:
+        if not _es_rgb(e[k]):
+            raise ConfigError(f"estilo.{k} debe ser [R, G, B] con números de 0 a 255 (vale {e[k]!r})")
+    if not e["colores_escena"] or not all(_es_rgb(c) for c in e["colores_escena"]):
+        raise ConfigError("estilo.colores_escena debe ser una lista no vacía de [R, G, B]")
+    z = e["zona_segura"]
+    if not (0 <= z["x_min"] < z["x_max"] <= 1080 and 0 < z["y_max"] <= 1920):
+        raise ConfigError("estilo.zona_segura: x_min < x_max <= 1080 e y_max entre 1 y 1920")
+    if cfg["voz"]["motor"] not in ("edge", "kokoro"):
+        raise ConfigError("voz.motor debe ser 'edge' o 'kokoro'")
+    for lang, v in cfg["voz"]["velocidad"].items():
+        if not _RE_VELOCIDAD.match(str(v)):
+            raise ConfigError(f"voz.velocidad.{lang} debe verse como '+10%' o '-5%' (vale {v!r})")
+    d = cfg["duraciones"]
+    for k in ("gancho", "pausa_quiz", "palabra", "cta", "gap", "cola", "pausa_cta", "promesa"):
+        if isinstance(d[k], bool) or not isinstance(d[k], (int, float)) or d[k] < 0:
+            raise ConfigError(f"duraciones.{k} debe ser un número >= 0 (vale {d[k]!r})")
+    if cfg["musica"]["bpm"] <= 0:
+        raise ConfigError("musica.bpm debe ser mayor que 0")
+    h = cfg["serie"]["hashtags"]
+    if not all(isinstance(x, str) and x.startswith("#") and len(x) > 1 and " " not in x for x in h):
+        raise ConfigError("serie.hashtags: cada uno debe empezar con # y no llevar espacios")
+    try:
+        cfg["serie"]["encabezado"].format(numero="01")
+    except (KeyError, IndexError, ValueError):
+        raise ConfigError("serie.encabezado solo admite {numero} (las demás llaves no se pueden usar)")
+
+
+def rgb_a_hex(c) -> str:
+    return "#%02x%02x%02x" % tuple(int(x) for x in c)
+
+
+def hex_a_rgb(h: str) -> list:
+    h = h.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 
 
 def load_config(path: str | None = None) -> dict:

@@ -1,4 +1,4 @@
-# App de reels (fases 1 y 2)
+# App de reels (fases 1 a 3)
 
 Formulario, vista previa y render del formato quiz aprobado (`_build\episodes\ep12_v2.json`,
 `_build\preview\reel_12_prueba_v4_musica.mp4`). Los scripts de `_build` no se tocan.
@@ -30,6 +30,15 @@ La IA usa `claude -p` con tu suscripción; `ANTHROPIC_API_KEY` se quita del ento
 Si tu versión de `claude` usa otros nombres de opción, ajusta `ia.arg_modelo` / `ia.arg_esfuerzo` en `config.json`;
 los modelos y esfuerzos de los selectores salen de `ia.modelos` / `ia.esfuerzos`.
 `plantillas.py` es el registro de plantillas: la fase 4 agrega las nuevas ahí y la IA las ofrece.
+
+## Fase 3: calendario, configuración y estilos
+6. **Calendario**: reparte los episodios guardados (`app\episodios`) que aún no son finales en días según
+   «videos por día», fecha de inicio, días de la semana y las carpetas por fecha que ya existen. Se puede
+   descargar como CSV (fecha, orden, archivo y descripción con los hashtags). El render *Final* usa el mismo calendario.
+7. **Configuración**: serie (nombre, encabezado, hashtags), calendario (videos por día, que hoy son 3), voces y
+   velocidades por idioma, música (activa por defecto, volumen, BPM), duraciones, colores, fuente y zona segura.
+   Valida antes de guardar, muestra una vista previa del estilo con el episodio abierto y tiene
+   «Restaurar valores originales». Todo queda en `config.json`.
 
 ## Línea de comandos
 ```

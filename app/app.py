@@ -11,6 +11,7 @@ import os
 import pandas as pd
 import streamlit as st
 
+import ajustes_ui
 import ia
 import lote
 from config import load_config, save_config
@@ -138,8 +139,9 @@ with st.sidebar:
     with st.expander("Palabras ya usadas"):
         st.write(", ".join(sorted({p for e in usados["episodios"] for p in e["palabras"]})) or "ninguna")
 
-tab_form, tab_prev, tab_render, tab_ia, tab_lote = st.tabs(
-    ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote"])
+tab_form, tab_prev, tab_render, tab_ia, tab_lote, tab_cal, tab_cfg = st.tabs(
+    ["1. Formulario", "2. Vista previa", "3. Render", "4. Proponer con IA", "5. Lote", "6. Calendario",
+     "7. Configuración"])
 
 # ---------------------------------------------------------------------- formulario
 with tab_form:
@@ -384,3 +386,10 @@ with tab_lote:
             caja.empty()
         elif validos:
             c[2].caption("Los episodios con ERROR no se guardan ni se renderizan.")
+
+# ---------------------------------------------------------------------- calendario y configuración
+with tab_cal:
+    ajustes_ui.tab_calendario(cfg, ep)
+
+with tab_cfg:
+    ajustes_ui.tab_config(cfg, ep)
