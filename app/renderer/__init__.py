@@ -80,6 +80,8 @@ def check(ep: dict, cfg: dict, frames: bool = False, validar_estado: bool = True
         return res
     if validar_estado:
         res.errores, res.avisos = _estado.validar(ep)
+    import ganchos
+    res.avisos += sum(ganchos.revisar(ep), [])
     res.layout, res.frames = lz.layout_check(keep_frames=frames)
     if ep.get("formato") == "largo":
         lo, hi = cfg["duraciones"]["largo_objetivo"]
