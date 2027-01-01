@@ -11,6 +11,7 @@ import shlex
 import shutil
 import subprocess as sp
 
+import ganchos
 from plantillas import GANCHOS, PLANTILLAS
 from renderer import estado
 from renderer.base import EPISODIOS_DIR, EpisodioError
@@ -18,8 +19,13 @@ from renderer.escenas import normalizar
 
 REGLAS = """Reglas del Brief (obligatorias):
 - Videos de vocabulario en inglés para hispanohablantes, 3 o 4 palabras, vertical 9:16.
-- Gancho: la palabra visible desde el primer fotograma; brecha de curiosidad; concreto y personal; frase de 6 palabras o menos;
-  voz del gancho de 3 s como máximo, sin muletillas; no enseñar la palabra completa en el gancho; no repetir la fórmula del episodio anterior.
+- Gancho (decide en 1.5 a 3 s si se ve el video): el primer fotograma ya muestra la palabra y la frase de arriba; cero saludo, logo
+  ni presentación («hola», «hoy vamos a», «¿sabías que», «¿alguna vez te has preguntado»). Frase de arriba de 6 palabras o menos;
+  voz de 3 s como máximo (9 palabras), sin muletillas. Brecha de curiosidad: plantea el problema, NO da la respuesta ni enseña la
+  palabra completa. Habla al espectador con una situación reconocible. Prefiere tensión o contraste: error vs. forma de un nativo,
+  creencia común que resulta falsa («falso amigo»), o reto con tiempo. Prohibidas las preguntas de respuesta obvia y las afirmaciones
+  planas («X es clave»). Usa un dato concreto cuando sea verificable («3 palabras», «el error #1»). Lo que se promete se cumple en el video.
+  No repetir la fórmula del episodio anterior.
 - hook_pieces: cada idioma en su propia pieza (["es","..."], ["en","..."]); nunca inglés dentro de una pieza en español.
 - Palabras de uso real y frecuente, sin arcaísmos ni jerga regional. Pronunciación figurada fiel al sonido real.
 - Oraciones de ejemplo en inglés, gramaticalmente correctas y naturales. Traducción y situación en español.
@@ -191,7 +197,7 @@ def validar(ep: dict, cfg: dict) -> list[str]:
     except EpisodioError as e:
         return [str(e)]
     r = check(ep, cfg)
-    return r.errores + ["Layout: " + m for m in r.layout]
+    return r.errores + ["Layout: " + m for m in r.layout] + ganchos.revisar(ep)[0]
 
 
 def proponer(tema: str, cfg: dict, *, modelo: str | None = None, esfuerzo: str | None = None, ejecutor=None,

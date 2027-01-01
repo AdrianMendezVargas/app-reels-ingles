@@ -48,6 +48,13 @@ El gancho decide si el video se ve o se salta en los primeros 2 s. Una fórmula 
 - **Antes y después**: "Hoy no la sabes. En 25 s sí."
 - **Corte de tiempo**: "3 palabras en 25 segundos. Cronómetro ya." Funciona mejor con la barra de progreso del video.
 
+**Ajustes por retención (investigación 2026):**
+7. **Decisión en 1.5 a 3 s**: el algoritmo y el espectador deciden casi de inmediato. La frase, la palabra y la voz apuntan a la misma duda (imagen, voz y texto alineados); debe leerse en menos de 2 s y entenderse sin sonido.
+8. **Más de la mitad sigue viendo en el segundo 3**: esa es la meta. Si la caída ocurre siempre en el mismo punto, revisar que la primera escena tras el gancho cumpla lo prometido.
+9. **Aperturas prohibidas**: saludo, presentación, "hoy vamos a…", "¿sabías que…?", "¿alguna vez te has preguntado…?", preguntas de respuesta obvia y planos/títulos lentos. `--check` avisa y la IA las rechaza (`app/ganchos.py`).
+10. **Contraste y datos concretos** rinden más que una pregunta neutra: "falso amigo" verificable, error de hispanohablante, número preciso ("3 palabras", "error #1"). Usar la afirmación contraria a la creencia común con moderación: si se abusa, el público deja de reaccionar.
+11. **Probar de uno en uno**: cambiar solo el gancho entre variantes (mismo cuerpo) y compararlos a las 48-72 h por tiempo medio de visualización y finalización. Anotar la fórmula en `gancho_tipo` para poder comparar.
+
 Ejemplos débiles (evitar): "Si tienes perro, leash es clave." (dato plano, sin tensión). Ejemplos fuertes: "¿Dices 'a dog's rope'? ✖ Nativo: ___" / "Tu perro tira de la correa. ¿Cómo lo dices en inglés?"
 
 No debe prometer algo que el video no cumple.
