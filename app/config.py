@@ -119,7 +119,7 @@ DEFAULTS: dict = {
     "duraciones": {
         # Valores del formato aprobado (render_reel_v2.py), en segundos.
         "gancho": 2.6,
-        "pausa_quiz": 1.5,
+        "pausa_quiz": 1.0,
         "palabra": 4.5,
         "cta": 5.0,
         "gap": 0.10,
